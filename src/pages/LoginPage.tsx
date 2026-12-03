@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { demoEnabled, startDemo } from '../lib/demo'
+import { emailEnabled } from '../lib/features'
 import { safeRedirect } from '../lib/redirect'
 import { AuthLayout } from '../components/AuthLayout'
 import { Alert, Button, Field } from '../components/ui'
@@ -66,11 +67,13 @@ export function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <div className="text-right text-sm">
-          <Link to="/mot-de-passe-oublie" className="text-brand-600 hover:underline">
-            Mot de passe oublié ?
-          </Link>
-        </div>
+        {emailEnabled && (
+          <div className="text-right text-sm">
+            <Link to="/mot-de-passe-oublie" className="text-brand-600 hover:underline">
+              Mot de passe oublié ?
+            </Link>
+          </div>
+        )}
         <Button type="submit" loading={loading} className="w-full">
           Se connecter
         </Button>

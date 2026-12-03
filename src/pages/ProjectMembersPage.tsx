@@ -10,6 +10,7 @@ import { ProjectHeader } from '../components/project/ProjectHeader'
 import { useAuth } from '../auth/context'
 import { Alert } from '../components/ui'
 import { isDemoUser } from '../lib/demo'
+import { emailEnabled } from '../lib/features'
 import { useProject } from '../lib/useProject'
 
 export function ProjectMembersPage() {
@@ -31,10 +32,10 @@ export function ProjectMembersPage() {
             {canInvite && demo && (
               <Alert kind="info">En mode démo, les invitations sont désactivées. Crée ton compte (menu en haut à droite, « Mon profil ») pour inviter tes vrais coéquipiers.</Alert>
             )}
-            {canInvite && !demo && !project.archived && (
+            {canInvite && !demo && !project.archived && emailEnabled && (
               <InviteForm projectId={project.id} myRole={state.myRole} onInvited={() => setInvitesKey((k) => k + 1)} />
             )}
-            {canInvite && <PendingInvitations projectId={project.id} refreshKey={invitesKey} />}
+            {canInvite && emailEnabled && <PendingInvitations projectId={project.id} refreshKey={invitesKey} />}
             <MembersList projectId={project.id} members={state.members} myRole={state.myRole} onChange={state.reload} />
             {canInvite && !demo && !project.archived && <InviteLinks projectId={project.id} />}
           </section>

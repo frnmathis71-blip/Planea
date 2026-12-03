@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { safeRedirect } from '../lib/redirect'
 import { AuthLayout } from '../components/AuthLayout'
 import { Alert, Button, Field } from '../components/ui'
@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 
 export function SignupPage() {
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const [pseudo, setPseudo] = useState('')
   const [email, setEmail] = useState(params.get('email') ?? '')
   const [password, setPassword] = useState('')
@@ -21,7 +22,7 @@ export function SignupPage() {
     if (password.length < 8) return setError('Le mot de passe doit contenir au moins 8 caractères.')
     setLoading(true)
     setError(null)
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
@@ -32,6 +33,8 @@ export function SignupPage() {
     })
     setLoading(false)
     if (error) return setError(frenchError(error.message))
+    // confirmation d'e-mail désactivée dans Supabase : le compte est actif tout de suite
+    if (data.session) return navigate(redirect, { replace: true })
     setSentTo(email.trim())
   }
 
