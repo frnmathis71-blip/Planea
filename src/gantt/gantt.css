@@ -56,3 +56,25 @@
   outline: 2px solid var(--color-brand-500, #6366f1);
   outline-offset: -2px;
 }
+
+/* présence : « Léa modifie… » (le texte et la couleur viennent de peerStyles.ts) */
+.planea-gantt .wx-row .wx-cell[data-col-id=":text"] {
+  position: relative;
+}
+.planea-gantt .wx-row .wx-cell[data-col-id=":text"]::after {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  max-width: 75%;
+  overflow: hidden;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+}

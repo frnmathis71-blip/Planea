@@ -58,7 +58,7 @@ export function useGridKeyboard(
       requestAnimationFrame(() => {
         const el = cellEl(c)
         if (el) {
-          el.focus({ preventScroll: false })
+          el.focus({ preventScroll: true })
           el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         }
       })
@@ -188,31 +188,22 @@ export function useGridKeyboard(
     }
 
     // SVAR donne le focus à la grille au clic, sans « preventScroll » : quand le
-    // Gantt dépasse de l'écran, toute la page saute et le clic arrive ailleurs.
-    // On annule ce défilement parasite le temps du clic.
-    let unlock: (() => void) | null = null
-    const lockScroll = () => {
-      unlock?.()
-      const x = window.scrollX
-      const y = window.scrollY
-      const keep = () => {
-        if (window.scrollY !== y || window.scrollX !== x) window.scrollTo(x, y)
-      }
-      const release = () => {
-        window.removeEventListener('scroll', keep)
-        document.removeEventListener('pointerup', later, true)
-        unlock = null
-      }
-      const later = () => setTimeout(release, 50)
-      window.addEventListener('scroll', keep)
-      document.addEventListener('pointerup', later, true)
-      unlock = release
+    // Gantt dépasse de l'écran, toute la page défile entre les deux clics d'un
+    // double-clic, qui arrive alors sur la ligne d'en dessous. On force donc
+    // « preventScroll » sur les éléments que SVAR focalise.
+    const noScrollFocus = (root: Element) => {
+      root.querySelectorAll<HTMLElement>('.wx-table-box, [tabindex]').forEach((el) => {
+        if ((el as HTMLElement & { __planeaFocus?: boolean }).__planeaFocus) return
+        ;(el as HTMLElement & { __planeaFocus?: boolean }).__planeaFocus = true
+        const focus = HTMLElement.prototype.focus
+        el.focus = (opts?: FocusOptions) => focus.call(el, { ...opts, preventScroll: true })
+      })
     }
 
     const onPointer = (e: Event) => {
       const g = grid()
       if (!g || !g.contains(e.target as Node)) return
-      lockScroll()
+      noScrollFocus(g)
       const c = locateCell(e.target)
       if (c) cell.current = c
     }
@@ -238,7 +229,6 @@ export function useGridKeyboard(
       root.removeEventListener('keydown', onKey, true)
       root.removeEventListener('pointerdown', onPointer, true)
       root.removeEventListener('dblclick', onDbl, true)
-      unlock?.()
     }
   }, [api, containerRef, editable])
 }

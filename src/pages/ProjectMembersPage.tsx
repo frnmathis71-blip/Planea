@@ -20,7 +20,7 @@ export function ProjectMembersPage() {
     <ProjectGate state={state}>
       {(project) => (
         <div className="space-y-8">
-          <ProjectHeader project={project} members={state.members} myRole={state.myRole} />
+          <ProjectHeader project={project} members={state.members} myRole={state.myRole} online={state.realtime.online} status={state.realtime.status} />
           {state.error && <Alert>{state.error}</Alert>}
 
           <section className="space-y-4">

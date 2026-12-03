@@ -3,6 +3,7 @@ import { useAuth } from '../auth/context'
 import type { Profile, Project, ProjectMember, ProjectRole } from './database.types'
 import { frenchError } from './format'
 import { supabase } from './supabase'
+import { useProjectRealtime, type ProjectRealtime } from './useProjectRealtime'
 
 export type MemberWithProfile = ProjectMember & { profile: Profile | undefined }
 
@@ -14,6 +15,8 @@ export type ProjectState = {
   error: string | null
   reload: () => Promise<void>
   setProject: (p: Project) => void
+  /** canal temps réel du projet : présence et changements des autres membres */
+  realtime: ProjectRealtime
 }
 
 const roleOrder: Record<ProjectRole, number> = { owner: 0, admin: 1, member: 2, viewer: 3 }
@@ -45,6 +48,18 @@ export function useProject(projectId: string): ProjectState {
     void reload()
   }, [reload])
 
+  // Membres, rôles et projet modifiés par quelqu'un d'autre : on recharge.
+  // (Si on vient d'être retiré du projet, le rechargement ne renvoie plus rien.)
+  const realtime = useProjectRealtime(projectId)
+  const { listen } = realtime
+  useEffect(
+    () =>
+      listen((ev) => {
+        if (ev.kind === 'resync' || ev.change.table === 'project_members' || ev.change.table === 'projects') void reload()
+      }),
+    [listen, reload],
+  )
+
   const myRole = members.find((m) => m.user_id === user?.id)?.role ?? 'viewer'
-  return { project, members, myRole, error, reload, setProject }
+  return { project, members, myRole, error, reload, setProject, realtime }
 }

@@ -14,12 +14,14 @@ import {
 } from '@svar-ui/react-gantt'
 import '@svar-ui/react-gantt/all.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAuth } from '../auth/context'
 import { Alert, Button, Spinner } from '../components/ui'
 import type { Project, ProjectRole, Task, TaskKind } from '../lib/database.types'
 import type { MemberWithProfile } from '../lib/useProject'
 import { frenchError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { useIsDark } from '../lib/useIsDark'
+import type { DbChange, ProjectRealtime, RealtimeEvent } from '../lib/useProjectRealtime'
 import { addDays, diffDays, formatDay, parseDay, today } from './dates'
 import { duplicateTree } from './duplicate'
 import './gantt.css'
@@ -36,7 +38,9 @@ import {
   toGanttTasks,
   type Dependency,
 } from './mapping'
+import { editingLabel, peerStyles } from './peerStyles'
 import { QuickAdd, type QuickAddValue } from './QuickAdd'
+import { diffTask, placementOf, resyncPlan, subtreeOf } from './remote'
 import { highlightTime, zoomConfig, type Zoom } from './scales'
 import { checkDependency, shiftSuccessors, type SchedTask } from './schedule'
 import { useGridKeyboard } from './useGridKeyboard'
@@ -50,10 +54,27 @@ const isUuid = (id: unknown) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
+/** Les changements venus des autres membres passent par SVAR avec `remote: true` : on ne les réenregistre pas. */
+const isRemote = (ev: unknown) => !!(ev as { remote?: boolean } | null)?.remote
+
+/** Au-delà, une resynchronisation recharge simplement tout le Gantt. */
+const RESYNC_REBUILD_LIMIT = 40
+
 const svarTypeOf: Record<TaskKind, string> = { task: 'task', milestone: 'milestone', phase: 'summary' }
 const newTitles: Record<TaskKind, string> = { task: 'Nouvelle tâche', milestone: 'Nouveau jalon', phase: 'Nouvelle phase' }
 
-export function ProjectGantt({ project, myRole, members }: { project: Project; myRole: ProjectRole; members: MemberWithProfile[] }) {
+export function ProjectGantt({
+  project,
+  myRole,
+  members,
+  realtime,
+}: {
+  project: Project
+  myRole: ProjectRole
+  members: MemberWithProfile[]
+  realtime?: ProjectRealtime
+}) {
+  const { user } = useAuth()
   const canEdit = myRole !== 'viewer' && !project.archived
   const canCreate = (myRole === 'owner' || myRole === 'admin') && !project.archived
   const dark = useIsDark()
@@ -75,6 +96,14 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
   const pending = useRef(0)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const containerRef = useRef<HTMLDivElement>(null)
+  const loadedRef = useRef(false)
+  // Les membres sont rechargés à chaque changement d'équipe : on ne reconstruit
+  // le Gantt (colonne « Responsable ») que si les noms changent vraiment.
+  const membersKey = members.map((m) => `${m.user_id}:${m.profile?.pseudo ?? ''}`).join('|')
+  // ce que je suis en train de modifier : fiche ouverte, cellule en saisie, barre en cours de glisser
+  const [sidebarEditing, setSidebarEditing] = useState<string | null>(null)
+  const [cellEditing, setCellEditing] = useState<string | null>(null)
+  const [dragging, setDragging] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     const [tasksRes, depsRes] = await Promise.all([
@@ -89,6 +118,7 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
     rowsRef.current = new Map((tasksRes.data ?? []).map((t) => [t.id, t]))
     depsRef.current = depsRes.data ?? []
     setTaskCount(rowsRef.current.size)
+    loadedRef.current = true
     setLoaded(true)
     setVersion((v) => v + 1)
   }, [project.id])
@@ -187,8 +217,11 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
       if (import.meta.env.DEV) (window as unknown as { __ganttApi: IApi }).__ganttApi = api
 
       api.on('select-task', (ev) => setSelected(ev.id ? String(ev.id) : null))
+      api.on('show-editor', (ev) => setSidebarEditing(ev.id ? String(ev.id) : null))
+      api.on('drag-task', (ev) => setDragging(ev.inProgress ? String(ev.id) : null))
 
       api.intercept('add-task', (ev) => {
+        if (isRemote(ev)) return
         if (!canCreate) return false
         const kind = (ev.task.type === 'summary' ? 'phase' : ev.task.type === 'milestone' ? 'milestone' : 'task') as TaskKind
         const target = ev.target ? api.getTask(ev.target) : null
@@ -207,6 +240,7 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
       })
 
       api.on('add-task', (ev) => {
+        if (isRemote(ev)) return
         const id = String(ev.id)
         const svarTask = api.getTask(id)
         if (!svarTask) return
@@ -245,17 +279,18 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
       })
 
       api.on('update-task', (ev) => {
-        if (ev.inProgress) return
+        if (ev.inProgress || isRemote(ev)) return
         syncTask(String(ev.id))
       })
 
       api.on('move-task', (ev) => {
-        if (ev.inProgress) return
+        if (ev.inProgress || isRemote(ev)) return
         syncPosition(String(ev.id))
       })
       api.on('indent-task', (ev) => syncPosition(String(ev.id)))
 
       api.intercept('delete-task', (ev) => {
+        if (isRemote(ev)) return
         if (!canCreate) {
           setError('Seuls le propriétaire et les administrateurs peuvent supprimer des tâches.')
           return false
@@ -265,6 +300,7 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
       })
 
       api.on('delete-task', (ev) => {
+        if (isRemote(ev)) return
         const id = String(ev.id)
         // la base supprime en cascade les sous-tâches et les dépendances
         const removed = new Set([id])
@@ -286,9 +322,13 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
 
       // Dépendances : uniquement « fin → début », sans boucle
       api.intercept('add-link', (ev) => {
-        if (!canEdit) return false
         const source = String(ev.link.source)
         const target = String(ev.link.target)
+        if (isRemote(ev)) {
+          ev.id = linkId(source, target)
+          return
+        }
+        if (!canEdit) return false
         const check = checkDependency(schedTasks(), depsRef.current, source, target)
         if (!check.ok) {
           setError(check.reason)
@@ -299,6 +339,7 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
       })
 
       api.on('add-link', (ev) => {
+        if (isRemote(ev)) return
         const source_id = String(ev.link.source)
         const target_id = String(ev.link.target)
         depsRef.current = [...depsRef.current, { source_id, target_id }]
@@ -309,6 +350,7 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
       api.intercept('update-link', () => false)
 
       api.on('delete-link', (ev) => {
+        if (isRemote(ev)) return
         const dep = parseLinkId(ev.id)
         if (!dep) return
         depsRef.current = depsRef.current.filter((d) => !(d.source_id === dep.source_id && d.target_id === dep.target_id))
@@ -343,7 +385,169 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
     // oxlint-disable-next-line react/refs
     () => ({ tasks: toGanttTasks([...rowsRef.current.values()]), links: toGanttLinks(depsRef.current) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [version, zoom, dark],
+    [version, zoom, dark, canEdit, canCreate, membersKey],
+  )
+
+  // ------------------------------------------------- modifications des autres
+  // Chaque changement reçu met d'abord à jour rowsRef/depsRef, puis SVAR avec
+  // `remote: true`. Les gestionnaires ci-dessus voient donc qu'il n'y a rien à
+  // enregistrer. Règle de conflit : la dernière modification enregistrée gagne.
+  const rebuild = useCallback(() => setVersion((v) => v + 1), [])
+
+  const shown = useCallback((id: string) => {
+    try {
+      return !!apiRef.current?.getTask(id)
+    } catch {
+      return false
+    }
+  }, [])
+
+  const applyUpsert = useCallback(
+    async (rec: Task) => {
+      if (rec.project_id && rec.project_id !== project.id) return
+      const api = apiRef.current
+      const prev = rowsRef.current.get(rec.id)
+      const next = { ...prev, ...rec } as Task
+      rowsRef.current.set(rec.id, next)
+      if (!api) return
+      if (prev && shown(rec.id)) {
+        const d = diffTask(prev, next)
+        if (d.same) return // écho de ma propre modification
+        if (d.position) {
+          const where = placementOf(rowsRef.current.values(), next, (id) => id === rec.id || shown(id))
+          if (!where?.target) return rebuild()
+          await api.exec('move-task', { id: rec.id, target: where.target, mode: where.mode, remote: true } as never)
+        }
+        if (d.display) {
+          const { text, type, start, end, progress, assignee } = toGanttTask(next)
+          await api.exec('update-task', { id: rec.id, task: { text, type, start, end, progress, assignee }, remote: true } as never)
+        }
+        return
+      }
+      // nouvelle tâche
+      setTaskCount(rowsRef.current.size)
+      const where = placementOf(rowsRef.current.values(), next, (id) => id === rec.id || shown(id))
+      if (!where) return rebuild()
+      const task = toGanttTask(next)
+      delete task.parent
+      await api.exec('add-task', { task, ...where, remote: true } as never)
+    },
+    [project.id, rebuild, shown],
+  )
+
+  const applyDelete = useCallback(
+    async (id: string) => {
+      if (!rowsRef.current.has(id)) return // déjà supprimée ici (écho, ou phase parente)
+      const ids = subtreeOf(rowsRef.current.values(), id)
+      ids.forEach((r) => rowsRef.current.delete(r))
+      depsRef.current = depsRef.current.filter((d) => !ids.has(d.source_id) && !ids.has(d.target_id))
+      setTaskCount(rowsRef.current.size)
+      if (apiRef.current && shown(id)) await apiRef.current.exec('delete-task', { id, remote: true } as never)
+    },
+    [shown],
+  )
+
+  const applyDep = useCallback(
+    async (dep: Dependency, add: boolean) => {
+      const exists = depsRef.current.some((d) => d.source_id === dep.source_id && d.target_id === dep.target_id)
+      if (exists === add) return
+      depsRef.current = add
+        ? [...depsRef.current, { source_id: dep.source_id, target_id: dep.target_id }]
+        : depsRef.current.filter((d) => !(d.source_id === dep.source_id && d.target_id === dep.target_id))
+      const api = apiRef.current
+      if (!api || !shown(dep.source_id) || !shown(dep.target_id)) return
+      const id = linkId(dep.source_id, dep.target_id)
+      if (add) await api.exec('add-link', { id, link: { id, source: dep.source_id, target: dep.target_id, type: 'e2s' }, remote: true } as never)
+      else await api.exec('delete-link', { id, remote: true } as never)
+    },
+    [shown],
+  )
+
+  /** Remet le Gantt d'accord avec la base (ouverture du canal, retour du réseau). */
+  const resync = useCallback(async () => {
+    if (!loadedRef.current) return
+    await queue.current // mes propres écritures d'abord
+    const [tasksRes, depsRes] = await Promise.all([
+      supabase.from('tasks').select('*').eq('project_id', project.id),
+      supabase.from('task_dependencies').select('source_id, target_id').eq('project_id', project.id),
+    ])
+    if (tasksRes.error || depsRes.error) return
+    const plan = resyncPlan(rowsRef.current, tasksRes.data ?? [], depsRef.current, depsRes.data ?? [])
+    const size = plan.upserts.length + plan.deletes.length + plan.addDeps.length + plan.removeDeps.length
+    if (size === 0) return
+    if (size > RESYNC_REBUILD_LIMIT) {
+      rowsRef.current = new Map((tasksRes.data ?? []).map((t) => [t.id, t]))
+      depsRef.current = depsRes.data ?? []
+      setTaskCount(rowsRef.current.size)
+      return rebuild()
+    }
+    for (const id of plan.deletes) await applyDelete(id)
+    for (const d of plan.removeDeps) await applyDep(d, false)
+    for (const t of plan.upserts) await applyUpsert(t)
+    for (const d of plan.addDeps) await applyDep(d, true)
+  }, [applyDelete, applyDep, applyUpsert, project.id, rebuild])
+
+  const handleRemote = useCallback(
+    async (ev: RealtimeEvent) => {
+      if (ev.kind === 'resync') return resync()
+      const c: DbChange = ev.change
+      if (c.table === 'tasks') {
+        if (c.op === 'DELETE') {
+          if (c.old?.id) await applyDelete(String(c.old.id))
+        } else if (c.record) await applyUpsert(c.record as unknown as Task)
+      } else if (c.table === 'task_dependencies') {
+        const row = (c.op === 'DELETE' ? c.old : c.record) as Dependency | null
+        if (row?.source_id && row.target_id) await applyDep(row, c.op !== 'DELETE')
+      }
+    },
+    [applyDelete, applyDep, applyUpsert, resync],
+  )
+
+  // Les changements reçus sont appliqués un par un, dans l'ordre d'arrivée.
+  const remoteChain = useRef<Promise<unknown>>(Promise.resolve())
+  const listen = realtime?.listen
+  useEffect(() => {
+    if (!listen) return
+    return listen((ev) => {
+      remoteChain.current = remoteChain.current.then(() => handleRemote(ev)).catch((e) => console.error(e))
+    })
+  }, [handleRemote, listen])
+
+  // ------------------------------------------------- ma présence
+  useEffect(() => {
+    if (!api) return
+    let alive = true
+    const tableApi = api as unknown as { getTable: (wait: boolean) => Promise<IApi | null> }
+    void tableApi.getTable(true).then((table) => {
+      if (!alive || !table) return
+      table.on('open-editor', (ev: { id?: unknown }) => setCellEditing(ev?.id != null ? String(ev.id) : null))
+      table.on('close-editor', () => setCellEditing(null))
+    })
+    return () => {
+      alive = false
+    }
+  }, [api])
+
+  const setActivity = realtime?.setActivity
+  const editingNow = cellEditing ?? sidebarEditing ?? dragging
+  useEffect(() => {
+    setActivity?.({ selected, editing: canEdit ? editingNow : null })
+  }, [canEdit, editingNow, selected, setActivity])
+  useEffect(() => () => setActivity?.({ selected: null, editing: null }), [setActivity])
+
+  // ------------------------------------------------- présence des autres
+  const others = useMemo(() => (realtime?.online ?? []).filter((p) => p.userId !== user?.id), [realtime?.online, user?.id])
+  const infoOf = useCallback(
+    (userId: string) => {
+      const m = members.find((x) => x.user_id === userId)
+      return m ? { name: m.profile?.pseudo ?? 'Membre', color: m.profile?.color ?? '#64748b' } : undefined
+    },
+    [members],
+  )
+  const presenceCss = useMemo(() => peerStyles(others, infoOf), [infoOf, others])
+  const editorsOfSelected = useMemo(
+    () => others.filter((p) => selected && p.editing === selected).map((p) => infoOf(p.userId)?.name).filter((n): n is string => !!n),
+    [infoOf, others, selected],
   )
 
   // ------------------------------------------------------------- création
@@ -481,7 +685,8 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
   // ------------------------------------------------- tableau éditable (grille)
   const memberOptions = useMemo(
     () => [{ id: '', label: '—' }, ...members.map((m) => ({ id: m.user_id, label: m.profile?.pseudo ?? 'Membre' }))],
-    [members],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [membersKey],
   )
 
   const columns = useMemo((): IColumnConfig[] => {
@@ -603,6 +808,14 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
 
       {canCreate && <QuickAdd defaultStart={nextQuickStart} onAdd={quickAdd} />}
 
+      {editorsOfSelected.length > 0 && (
+        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900">
+          {editingLabel(editorsOfSelected).replace('…', '')} cette tâche en ce moment. Si vous changez la même chose,
+          la dernière modification enregistrée l’emporte.
+        </p>
+      )}
+      {presenceCss && <style>{presenceCss}</style>}
+
       {!canEdit && (
         <p className="text-xs text-slate-500">
           {project.archived ? 'Projet archivé : le planning est en lecture seule.' : 'Tu es lecteur : tu peux consulter le planning sans le modifier.'}
@@ -619,7 +832,7 @@ export function ProjectGantt({ project, myRole, members }: { project: Project; m
             <Theme fonts={false}>
               <ContextMenu api={api ?? undefined} options={menuOptions}>
                 <Gantt
-                  key={`${zoom}-${dark}-${version}`}
+                  key={`${zoom}-${dark}-${version}-${canEdit}-${canCreate}-${membersKey}`}
                   init={init}
                   tasks={data.tasks}
                   links={data.links}

@@ -12,7 +12,7 @@
 | Gantt | SVAR React Gantt (cœur MIT), traduit en français, police d'icônes hébergée avec le site |
 | Comptes | Supabase Auth (e-mail + mot de passe, confirmation, mot de passe oublié) |
 | Données | Supabase Postgres + Row Level Security |
-| Temps réel | Supabase Realtime |
+| Temps réel | Supabase Realtime (canal privé par projet : changements diffusés par la base + présence) |
 | E-mails | Brevo (SMTP branché sur Supabase) |
 | Hébergement | Fichiers statiques sur OVH mutualisé (`.htaccess` fourni) |
 
@@ -130,6 +130,18 @@ npm test
 - **Dupliquer** (bouton, clic droit ou Ctrl+D) : une tâche, ou une phase entière avec ses tâches et les dépendances entre elles.
 - **Réorganiser** : glisser une ligne du tableau vers le haut ou vers le bas, y compris dans une autre phase.
 
+### Temps réel
+
+Chaque projet a un canal Realtime **privé** `project:<id>` (migration `20261205000000_realtime.sql`) :
+
+- la base y diffuse elle-même chaque changement de tâche, de dépendance, de membre ou de projet (`realtime.broadcast_changes`) ;
+- chaque navigateur y publie sa présence : qui a le projet ouvert, quelle tâche il regarde ou modifie ;
+- seules les personnes membres du projet peuvent écouter ce canal ou y publier leur présence (règles RLS sur `realtime.messages`). Les navigateurs ne peuvent pas y envoyer de faux changements.
+
+Dans le tableau de bord Supabase, *Realtime → Settings* : décocher **Allow public access** pour n'autoriser que les canaux privés.
+
+Règle en cas de modification simultanée : la dernière modification enregistrée l'emporte. Une tâche ouverte par quelqu'un d'autre affiche « Léa modifie… », et un bandeau prévient si on la sélectionne. Après une coupure réseau, le planning se resynchronise tout seul au retour de la connexion.
+
 ### 4. Déploiement sur OVH
 
 ```bash
@@ -150,7 +162,7 @@ Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htacces
 - [x] 4. Invitations par e-mail (Edge Function + Brevo), lien d'invitation partageable, gestion des rôles, retrait de membres, transfert de propriété
 - [x] 5. Gantt interactif : déplacer, redimensionner, dépendances avec décalage automatique des tâches suivantes, jalons, phases repliables, avancement, zoom jour/semaine/mois, week-ends grisés, ligne « aujourd'hui », thème sombre
 - [x] 6. Création rapide de tâches : ligne de saisie, tableau éditable au clavier, tâche dessinée à la souris, duplication, réorganisation par glisser-déposer
-- [ ] 7. Temps réel + avatars des connectés
+- [x] 7. Temps réel : modifications des autres membres visibles sans recharger, avatars des connectés, « Léa modifie… » sur la tâche en cours de modification
 - [ ] 8. Commentaires et @mentions, filtre « mes tâches »
 - [ ] 9. Export Excel et PDF
 - [ ] 10. Compte de démo et captures d'écran
