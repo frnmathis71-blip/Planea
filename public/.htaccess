@@ -1,11 +1,14 @@
 # Hébergement OVH (Apache) : renvoie toutes les routes de l'application vers index.html
 # pour éviter les 404 quand on recharge une page comme /projets/123.
+Options -Indexes
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
   # Forcer HTTPS
   RewriteCond %{HTTPS} off
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # Le site est mis à jour par « git pull » : le dossier .git ne doit jamais être servi
+  RewriteRule (^|/)\.git(/|$) - [R=404,L]
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
