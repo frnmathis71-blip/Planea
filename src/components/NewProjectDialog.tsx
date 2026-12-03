@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/context'
 import { frenchError } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { notifyProjectsChanged } from '../lib/useMyProjects'
 import { Alert, Button, Field, TextArea } from './ui'
 
 export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
@@ -31,6 +32,7 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
       .single()
     setLoading(false)
     if (error) return setError(frenchError(error.message))
+    notifyProjectsChanged()
     onCreated(data.id)
   }
 
