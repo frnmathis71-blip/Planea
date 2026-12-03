@@ -37,7 +37,7 @@ export function ResetPasswordPage() {
     setLoading(false)
     if (error) return setError(frenchError(error.message))
     clearRecovering()
-    navigate('/projets', { replace: true })
+    navigate('/tableau-de-bord', { replace: true })
   }
 
   return (

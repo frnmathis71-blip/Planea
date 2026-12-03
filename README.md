@@ -14,6 +14,7 @@
 - **Commentaires et @mentions** sur chaque tâche, avec notifications.
 - **Rôles** propriétaire, administrateur, membre, lecteur ; invitations par e-mail ou lien partageable.
 - **Exports** Excel, PDF et image, générés dans le navigateur.
+- **Tableau de bord** : toutes mes tâches de tous les projets, ce qui est en retard, et où en est chaque projet par rapport au planning.
 - **Sécurité dans la base** : chaque règle d'accès est une règle Postgres (RLS), pas un bouton masqué.
 
 | | |
@@ -245,4 +246,8 @@ La branche `deploy` est réécrite à chaque build : si `git pull` refuse, `git 
 - [x] 9. Export Excel, PDF et image PNG
 - [x] 10. Mode démo sans inscription, captures d'écran, README
 
-**V2 et V3** : voir le cahier des charges (rappels, Kanban, calendrier, livrables, chemin critique, prévu/réalisé, tableau de bord multi-projets, etc.).
+**V2**
+
+- [x] Tableau de bord multi-projets : mes tâches de tous les projets (en retard, en cours, cette semaine, plus tard) à cocher d'un clic, avancement réel / attendu de chaque projet, prochains jalons
+
+**Suite de la V2 et V3** : voir le cahier des charges (rappels, Kanban, calendrier, livrables, chemin critique, prévu/réalisé, tableau de bord multi-projets, etc.).

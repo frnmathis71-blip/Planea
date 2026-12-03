@@ -6,6 +6,11 @@ import { useTheme } from '../lib/theme'
 import { NotificationsMenu } from './NotificationsMenu'
 import { Avatar, Logo } from './ui'
 
+const navItems = [
+  { to: '/tableau-de-bord', label: 'Tableau de bord' },
+  { to: '/projets', label: 'Mes projets' },
+]
+
 export function AppLayout() {
   const { profile, user, signOut } = useAuth()
   const { theme, toggle } = useTheme()
@@ -41,18 +46,21 @@ export function AppLayout() {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <div className={`mx-auto flex h-14 ${width} items-center gap-4 px-4`}>
-          <Link to="/projets" className="text-lg">
+          <Link to="/tableau-de-bord" className="text-lg">
             <Logo />
           </Link>
           <nav className="hidden gap-1 sm:flex">
-            <NavLink
-              to="/projets"
-              className={({ isActive }) =>
-                `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`
-              }
-            >
-              Mes projets
-            </NavLink>
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <NotificationsMenu />
@@ -84,6 +92,18 @@ export function AppLayout() {
                     <p className="truncate text-sm font-medium">{name}</p>
                     <p className="truncate text-xs text-slate-500">{demo ? 'Compte de démo' : user?.email}</p>
                   </div>
+                  {/* sur téléphone, la navigation passe dans ce menu */}
+                  {navItems.map((item) => (
+                    <Link
+                      key={item.to}
+                      role="menuitem"
+                      to={item.to}
+                      onClick={() => setOpen(false)}
+                      className="block px-4 py-2 text-sm hover:bg-slate-50 sm:hidden dark:hover:bg-slate-800"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
                   <Link role="menuitem" to="/profil" onClick={() => setOpen(false)} className="block px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
                     Mon profil
                   </Link>
