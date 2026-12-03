@@ -10,6 +10,7 @@
 
 - **Gantt interactif** : glisser, redimensionner, lier les tâches ; les tâches suivantes se décalent toutes seules. Phases, jalons, avancement, zoom jour / semaine / mois, thème sombre.
 - **Kanban** : les mêmes tâches en colonnes À faire / En cours / Terminé, à faire glisser, y compris sur téléphone.
+- **Chemin critique et prévu / réalisé** : quelles tâches repoussent la fin du projet si elles prennent du retard, et l'écart avec le planning de départ.
 - **Saisie rapide** : `Rédaction 12/12 3j` puis Entrée, tableau éditable au clavier comme un tableur, tâche dessinée à la souris, duplication d'une phase entière.
 - **À plusieurs, en direct** : les modifications des autres arrivent sans recharger, on voit qui est connecté et qui modifie quoi.
 - **Commentaires et @mentions** sur chaque tâche, avec notifications.
@@ -251,5 +252,6 @@ La branche `deploy` est réécrite à chaque build : si `git pull` refuse, `git 
 
 - [x] Tableau de bord multi-projets : mes tâches de tous les projets (en retard, en cours, cette semaine, plus tard) à cocher d'un clic, avancement réel / attendu de chaque projet, prochains jalons
 - [x] Vue Kanban : colonnes À faire / En cours / Terminé tirées de l'avancement des tâches (le Gantt et le Kanban restent d'accord), glisser-déposer à la souris, au doigt (appui long) et au clavier, en direct entre membres, ajout rapide et commentaires
+- [x] Chemin critique (tâches sans marge en rouge, colonne « Marge ») et prévu / réalisé (écart avec les dates d'origine, trait gris des dates prévues sous chaque barre décalée, nouvelle référence pour le propriétaire et les administrateurs)
 
 **Suite de la V2 et V3** : voir le cahier des charges (rappels, Kanban, calendrier, livrables, chemin critique, prévu/réalisé, tableau de bord multi-projets, etc.).
