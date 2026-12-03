@@ -22,10 +22,11 @@ import type { ExportInput } from '../export/model'
 import { Alert, Button, Spinner } from '../components/ui'
 import type { Comment, Project, ProjectRole, Task, TaskKind } from '../lib/database.types'
 import type { MemberWithProfile } from '../lib/useProject'
-import { frenchError } from '../lib/format'
+import { formatDate, frenchError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { useIsDark } from '../lib/useIsDark'
 import type { DbChange, ProjectRealtime, RealtimeEvent } from '../lib/useProjectRealtime'
+import { criticalPath, criticalStyles, formatDays, planVariance, varianceStyles } from './analysis'
 import { addDays, diffDays, formatDay, parseDay, today } from './dates'
 import { duplicateTree } from './duplicate'
 import './gantt.css'
@@ -125,6 +126,10 @@ export function ProjectGantt({
   const [panelTick, setPanelTick] = useState(0)
   // filtre « Mes tâches »
   const [mine, setMine] = useState(false)
+  // analyse affichée par-dessus le planning
+  const [view, setView] = useState<'none' | 'critical' | 'variance'>('none')
+  const [planTick, setPlanTick] = useState(0)
+  const [rebaselining, setRebaselining] = useState(false)
   const [myCount, setMyCount] = useState<number | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -605,6 +610,49 @@ export function ProjectGantt({
     [members],
   )
   const presenceCss = useMemo(() => peerStyles(others, infoOf), [infoOf, others])
+
+  // ------------------------------------------------- chemin critique / prévu-réalisé
+  // recalcul après chaque modification (la mienne ou celle d'un autre membre)
+  const listenRealtime = realtime?.listen
+  useEffect(() => {
+    if (!api || view === 'none') return
+    let timer = 0
+    const later = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => setPlanTick((t) => t + 1), 80)
+    }
+    const tag = Symbol('analysis')
+    for (const name of ['update-task', 'add-task', 'delete-task', 'move-task', 'add-link', 'delete-link']) api.on(name as never, later, { tag })
+    const off = listenRealtime?.(later)
+    return () => {
+      clearTimeout(timer)
+      api.detach(tag)
+      off?.()
+    }
+  }, [api, view, listenRealtime])
+
+  /* oxlint-disable react/refs */
+  const analysis = useMemo(() => {
+    if (view === 'none' || !loaded) return null
+    const rows = [...rowsRef.current.values()]
+    if (view === 'critical') {
+      const cp = criticalPath(rows, depsRef.current)
+      return { kind: 'critical' as const, css: criticalStyles(cp, rows), cp }
+    }
+    const v = planVariance(rows)
+    return { kind: 'variance' as const, css: varianceStyles(v, rows), v }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, loaded, version, planTick])
+  /* oxlint-enable react/refs */
+
+  async function rebaseline() {
+    if (!window.confirm('Les dates actuelles de toutes les tâches deviennent les nouvelles dates prévues. L’ancienne référence sera perdue. Continuer ?')) return
+    setRebaselining(true)
+    const { error } = await supabase.rpc('rebaseline_project', { p_project: project.id })
+    setRebaselining(false)
+    if (error) return setError(frenchError(error.message))
+    await load()
+  }
   const editorsOfSelected = useMemo(
     () => others.filter((p) => selected && p.editing === selected).map((p) => infoOf(p.userId)?.name).filter((n): n is string => !!n),
     [infoOf, others, selected],
@@ -880,9 +928,12 @@ export function ProjectGantt({
       // clic ou Entrée : ouvre le fil de commentaires
       { id: 'comments', header: '💬', width: 48, align: 'center', template: (v: number) => (v ? String(v) : '') },
     ]
+    // colonne remplie par les règles CSS de l'analyse (voir analysis.ts)
+    if (view === 'critical') cols.splice(cols.length - 1, 0, { id: 'slack', header: 'Marge', width: 80, align: 'center', template: () => '' })
+    if (view === 'variance') cols.splice(cols.length - 1, 0, { id: 'slip', header: 'Écart', width: 80, align: 'center', template: () => '' })
     if (canCreate) cols.push(defaultColumns.find((c) => c.id === 'add-task') as IColumnConfig)
-    return narrow ? cols.filter((c) => ['text', 'duration', 'comments', 'add-task'].includes(String(c.id))).map((c) => (c.id === 'text' ? { ...c, width: 150 } : c)) : cols
-  }, [canCreate, canEdit, memberOptions, narrow])
+    return narrow ? cols.filter((c) => ['text', 'duration', 'slack', 'slip', 'comments', 'add-task'].includes(String(c.id))).map((c) => (c.id === 'text' ? { ...c, width: 150 } : c)) : cols
+  }, [canCreate, canEdit, memberOptions, narrow, view])
 
   // oxlint signale à tort les gestionnaires du menu (ils ne lisent les refs qu'au clic)
   /* oxlint-disable react/refs */
@@ -1007,6 +1058,18 @@ export function ProjectGantt({
         >
           Mes tâches
         </button>
+        <label className="inline-flex items-center gap-2 text-sm">
+          <span className="sr-only sm:not-sr-only sm:text-slate-500">Afficher</span>
+          <select
+            value={view}
+            onChange={(e) => setView(e.target.value as typeof view)}
+            className="min-h-10 rounded-lg border-0 bg-white py-2 pr-8 pl-3 text-sm ring-1 ring-slate-300 focus:ring-2 focus:ring-brand-500 dark:bg-slate-900 dark:ring-slate-700"
+          >
+            <option value="none">Planning simple</option>
+            <option value="critical">Chemin critique</option>
+            <option value="variance">Prévu / réalisé</option>
+          </select>
+        </label>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <SaveIndicator state={saveState} />
           <div role="group" aria-label="Zoom" className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
@@ -1051,6 +1114,50 @@ export function ProjectGantt({
         </p>
       )}
       {presenceCss && <style>{presenceCss}</style>}
+      {analysis?.css && <style>{analysis.css}</style>}
+      {analysis?.kind === 'critical' && (
+        <p role="status" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-100 dark:ring-red-900">
+          {analysis.cp.projectEnd ? (
+            <>
+              Fin du projet : <strong>{formatDate(analysis.cp.projectEnd)}</strong>.{' '}
+              {analysis.cp.critical.size === 0 ? (
+                'Plus aucune tâche critique : tout ce qui reste à faire a de la marge.'
+              ) : (
+                <>
+                  <strong>
+                    {analysis.cp.critical.size} tâche{analysis.cp.critical.size > 1 ? 's' : ''} critique{analysis.cp.critical.size > 1 ? 's' : ''}
+                  </strong>{' '}
+                  en rouge : un jour de retard sur l’une d’elles repousse d’autant la fin du projet. La colonne « Marge » indique de combien les autres peuvent glisser.
+                </>
+              )}
+            </>
+          ) : (
+            'Ajoute des tâches et relie-les par des dépendances pour voir le chemin critique.'
+          )}
+        </p>
+      )}
+      {analysis?.kind === 'variance' && (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-800 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-800">
+          <p className="min-w-0 flex-1">
+            {analysis.v.plannedEnd && analysis.v.currentEnd ? (
+              <>
+                Fin prévue au départ : <strong>{formatDate(analysis.v.plannedEnd)}</strong> · fin actuelle : <strong>{formatDate(analysis.v.currentEnd)}</strong>{' '}
+                <VarianceBadge days={diffDays(analysis.v.plannedEnd, analysis.v.currentEnd)} />.{' '}
+                {analysis.v.slipped > 0
+                  ? `${analysis.v.slipped > 1 ? `${analysis.v.slipped} tâches finissent` : '1 tâche finit'} plus tard que prévu (en orange). Le trait gris sous une barre montre ses dates prévues.`
+                  : 'Aucune tâche ne finit plus tard que prévu.'}
+              </>
+            ) : (
+              'Pas encore de dates prévues : elles sont enregistrées à la création de chaque tâche.'
+            )}
+          </p>
+          {canCreate && analysis.v.plannedEnd && (
+            <Button variant="secondary" onClick={() => void rebaseline()} loading={rebaselining} title="Les dates actuelles deviennent les nouvelles dates prévues">
+              Nouvelle référence
+            </Button>
+          )}
+        </div>
+      )}
 
       {!canEdit && (
         <p className="text-xs text-slate-500">
@@ -1058,7 +1165,7 @@ export function ProjectGantt({
         </p>
       )}
 
-      <div ref={containerRef} className={`planea-gantt relative ${canCreate ? 'h-[calc(100dvh-26rem)]' : 'h-[calc(100dvh-17rem)]'} min-h-96 overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-slate-800`}>
+      <div ref={containerRef} className={`planea-gantt ${view === 'critical' ? 'planea-cpm' : view === 'variance' ? 'planea-baseline' : ''} relative ${canCreate ? 'h-[calc(100dvh-26rem)]' : 'h-[calc(100dvh-17rem)]'} min-h-96 overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-slate-800`}>
         {!loaded ? (
           <div className="flex h-full items-center justify-center text-brand-600">
             <Spinner />
@@ -1121,6 +1228,15 @@ export function ProjectGantt({
         />
       )}
     </div>
+  )
+}
+
+function VarianceBadge({ days }: { days: number }) {
+  if (days === 0) return <span className="font-medium text-emerald-700 dark:text-emerald-400">(dans les temps)</span>
+  return days > 0 ? (
+    <span className="font-medium text-red-700 dark:text-red-300">({formatDays(days, true)} de retard)</span>
+  ) : (
+    <span className="font-medium text-emerald-700 dark:text-emerald-400">({formatDays(-days)} d’avance)</span>
   )
 }
 

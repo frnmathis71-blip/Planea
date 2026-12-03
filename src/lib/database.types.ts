@@ -175,6 +175,7 @@ export type Database = {
         Returns: string
       }
       join_by_link: { Args: { p_token: string }; Returns: string }
+      rebaseline_project: { Args: { p_project: string }; Returns: number }
       invitation_preview: {
         Args: { p_token: string }
         Returns: {

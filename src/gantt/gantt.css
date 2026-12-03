@@ -88,3 +88,23 @@
 .planea-gantt .wx-cell[data-col-id=':comments']:hover {
   background: rgb(99 102 241 / 0.08);
 }
+
+/* Chemin critique : les tâches avec de la marge s'effacent, les critiques
+   (en rouge, règles générées par analysis.ts) restent nettes. */
+.planea-gantt.planea-cpm .wx-bar {
+  opacity: 0.35;
+}
+.planea-gantt.planea-cpm .wx-bar.wx-summary {
+  opacity: 0.55;
+}
+
+/* Prévu / réalisé : trait gris aux dates prévues sous la barre
+   (position et largeur générées par analysis.ts, en % de la barre). */
+.planea-gantt.planea-baseline .wx-bar.wx-task::after {
+  position: absolute;
+  top: calc(100% + 1px);
+  height: 3px;
+  border-radius: 2px;
+  background: #64748b;
+  pointer-events: none;
+}
