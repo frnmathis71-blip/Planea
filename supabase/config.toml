@@ -1,0 +1,5 @@
+# Configuration minimale pour la CLI Supabase (npx supabase functions deploy ...)
+project_id = "planea"
+
+[functions.send-invitation]
+verify_jwt = true

@@ -21,6 +21,7 @@ L'application tourne entièrement dans le navigateur. Seule la clé publique `an
 
 ```
 supabase/migrations/   Schéma SQL, fonctions et règles RLS
+supabase/functions/    Edge Functions (envoi des invitations)
 public/.htaccess       Réécriture vers index.html + HTTPS pour OVH
 src/auth/              Session, profil, garde des routes
 src/components/        Mise en page et composants d'interface
@@ -31,7 +32,7 @@ src/lib/               Client Supabase, types, utilitaires
 ## Modèle de données
 
 ```
-profiles ─┬─< project_members >─── projects ──< invitations
+profiles ─┬─< project_members >─── projects ──< invitations, invite_links
           │                           │
           │                           └──< tasks ──< task_dependencies
           │                                  ├──< comments
@@ -55,7 +56,7 @@ Ces règles sont appliquées dans `supabase/migrations/20261203000000_init.sql`.
 ### 1. Supabase
 
 1. Créer un projet sur [supabase.com](https://supabase.com), **région Paris (eu-west-3)**.
-2. Dans *SQL Editor*, exécuter le contenu de `supabase/migrations/20261203000000_init.sql`
+2. Dans *SQL Editor*, exécuter **dans l'ordre** les fichiers de `supabase/migrations/`
    (ou `npx supabase link` puis `npx supabase db push`).
 3. *Authentication → Sign In / Providers → Email* : activer **Confirm email**.
 4. *Authentication → URL Configuration* :
@@ -63,7 +64,30 @@ Ces règles sont appliquées dans `supabase/migrations/20261203000000_init.sql`.
    - Redirect URLs : `https://planea.mondomaine.fr/**` et `http://localhost:5173/**`
 5. *Authentication → Emails → SMTP Settings* : brancher Brevo (`smtp-relay.brevo.com`, port 587, identifiants SMTP Brevo). Sans SMTP personnalisé, Supabase n'envoie qu'aux membres de l'équipe Supabase, environ 2 e-mails par heure.
 
-### 2. Front en local
+### 2. Envoi des invitations (Edge Function + Brevo)
+
+Les invitations par e-mail passent par la fonction `supabase/functions/send-invitation`. Elle agit avec la session de la personne qui invite : ce sont les règles RLS qui décident si elle en a le droit. Aucune clé `service_role` n'est nécessaire.
+
+1. Dans Brevo : valider une adresse d'expédition (*Senders*) et créer une clé API (*SMTP & API → API Keys*).
+2. Déclarer les secrets puis déployer :
+
+```bash
+npx supabase secrets set BREVO_API_KEY=xkeysib-... MAIL_FROM=planea@mondomaine.fr SITE_URL=https://planea.mondomaine.fr ALLOWED_ORIGINS=https://planea.mondomaine.fr,http://localhost:5173
+```
+
+```bash
+npx supabase functions deploy send-invitation
+```
+
+Si l'e-mail ne part pas (clé absente, quota Brevo atteint), l'invitation est quand même créée et l'interface affiche le lien à transmettre à la main. Chaque personne est limitée à 30 invitations par 24 h pour préserver le quota gratuit de Brevo (300 e-mails par jour).
+
+Tests du gabarit d'e-mail :
+
+```bash
+npx deno test supabase/functions/_shared/
+```
+
+### 3. Front en local
 
 ```bash
 cp .env.example .env.local   # puis renseigner l'URL et la clé anon
@@ -71,11 +95,13 @@ npm install
 npm run dev
 ```
 
-### 3. Déploiement sur OVH
+### 4. Déploiement sur OVH
 
 ```bash
 npm run build
 ```
+
+Le fichier `.env.local` doit être présent au moment du build : les variables y sont intégrées. Sans lui, le site produit n'affiche que l'écran « Configuration requise ».
 
 Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htaccess`) à la racine du sous-domaine, par FTP.
 
@@ -86,7 +112,7 @@ Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htacces
 - [x] 1. Base du projet : Vite, Tailwind, client Supabase, `.htaccess` OVH
 - [x] 2. Inscription, connexion, confirmation d'e-mail, mot de passe oublié
 - [x] 3. Page « Mes projets », création, archivage, suppression, profil, règles RLS
-- [ ] 4. Invitations par e-mail (Edge Function + Brevo) et gestion des rôles (la base est prête : table, RLS, `accept_invitation`)
+- [x] 4. Invitations par e-mail (Edge Function + Brevo), lien d'invitation partageable, gestion des rôles, retrait de membres, transfert de propriété
 - [ ] 5. Gantt interactif (déplacer, redimensionner, dépendances, jalons, avancement)
 - [ ] 6. Création rapide de tâches (ligne de saisie, tableau éditable, duplication)
 - [ ] 7. Temps réel + avatars des connectés

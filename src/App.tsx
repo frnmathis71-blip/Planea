@@ -5,10 +5,12 @@ import { SetupNotice } from './components/SetupNotice'
 import { isSupabaseConfigured } from './lib/supabase'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { InvitationPage } from './pages/InvitationPage'
+import { JoinLinkPage } from './pages/JoinLinkPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ProjectMembersPage } from './pages/ProjectMembersPage'
 import { ProjectPage } from './pages/ProjectPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
@@ -27,11 +29,13 @@ export default function App() {
       </Route>
       <Route path="/reinitialiser" element={<ResetPasswordPage />} />
       <Route path="/invitation/:token" element={<InvitationPage />} />
+      <Route path="/rejoindre/:token" element={<JoinLinkPage />} />
       <Route path="/confidentialite" element={<PrivacyPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/projets" element={<ProjectsPage />} />
           <Route path="/projets/:projectId" element={<ProjectPage />} />
+          <Route path="/projets/:projectId/membres" element={<ProjectMembersPage />} />
           <Route path="/profil" element={<ProfilePage />} />
         </Route>
       </Route>

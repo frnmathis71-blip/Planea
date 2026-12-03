@@ -50,6 +50,17 @@ export type Invitation = {
   created_at: string
 }
 
+export type InviteLink = {
+  id: string
+  project_id: string
+  role: ProjectRole
+  token: string
+  expires_at: string
+  created_by: string | null
+  revoked: boolean
+  created_at: string
+}
+
 export type Task = {
   id: string
   project_id: string
@@ -85,6 +96,11 @@ export type Database = {
         Pick<Invitation, 'project_id' | 'email' | 'role' | 'invited_by'>,
         Partial<Pick<Invitation, 'status'>>
       >
+      invite_links: Table<
+        InviteLink,
+        Pick<InviteLink, 'project_id' | 'role' | 'expires_at' | 'created_by'>,
+        Partial<Pick<InviteLink, 'revoked'>>
+      >
       tasks: Table<
         Task,
         Pick<Task, 'project_id' | 'title' | 'start_date' | 'end_date'> & Partial<Omit<Task, 'id'>>
@@ -107,6 +123,11 @@ export type Database = {
           expires_at: string
         }[]
       }
+      invite_link_preview: {
+        Args: { p_token: string }
+        Returns: { project_name: string; role: ProjectRole; valid: boolean }[]
+      }
+      join_by_link: { Args: { p_token: string }; Returns: string }
       invitation_preview: {
         Args: { p_token: string }
         Returns: {

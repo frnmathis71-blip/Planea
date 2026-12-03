@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { AuthLayout } from '../components/AuthLayout'
 import { Alert, Button, FullPageSpinner } from '../components/ui'
@@ -12,6 +12,8 @@ type Preview = Database['public']['Functions']['invitation_preview']['Returns'][
 /** Lien reçu par e-mail : /invitation/:token */
 export function InvitationPage() {
   const { token = '' } = useParams()
+  const [params] = useSearchParams()
+  const invitedEmail = params.get('email') ?? ''
   const { session, user, loading } = useAuth()
   const navigate = useNavigate()
   const [preview, setPreview] = useState<Preview | null | undefined>(undefined)
@@ -31,7 +33,7 @@ export function InvitationPage() {
     return (
       <AuthLayout title="Tu as été invité sur Planea" subtitle="Connecte-toi ou crée un compte avec l’adresse qui a reçu l’invitation.">
         <div className="flex flex-col gap-2">
-          <Link to={`/inscription?redirect=${here}`} className="rounded-lg bg-brand-600 px-4 py-2 text-center text-sm font-medium text-white hover:bg-brand-700">
+          <Link to={`/inscription?redirect=${here}${invitedEmail ? `&email=${encodeURIComponent(invitedEmail)}` : ''}`} className="rounded-lg bg-brand-600 px-4 py-2 text-center text-sm font-medium text-white hover:bg-brand-700">
             Créer un compte
           </Link>
           <Link to={`/connexion?redirect=${here}`} className="rounded-lg px-4 py-2 text-center text-sm font-medium ring-1 ring-slate-300 hover:bg-slate-50 dark:ring-slate-700 dark:hover:bg-slate-800">
