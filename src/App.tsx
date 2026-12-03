@@ -7,6 +7,7 @@ import { FullPageSpinner } from './components/ui'
 import { isSupabaseConfigured } from './lib/supabase'
 import { DemoPage } from './pages/DemoPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
+import { emailEnabled } from './lib/features'
 import { InvitationPage } from './pages/InvitationPage'
 import { JoinLinkPage } from './pages/JoinLinkPage'
 import { LoginPage } from './pages/LoginPage'
@@ -30,7 +31,7 @@ export default function App() {
       <Route element={<GuestOnly />}>
         <Route path="/connexion" element={<LoginPage />} />
         <Route path="/inscription" element={<SignupPage />} />
-        <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
+        <Route path="/mot-de-passe-oublie" element={emailEnabled ? <ForgotPasswordPage /> : <Navigate to="/connexion" replace />} />
       </Route>
       <Route path="/reinitialiser" element={<ResetPasswordPage />} />
       <Route path="/invitation/:token" element={<InvitationPage />} />
