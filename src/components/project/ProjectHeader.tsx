@@ -87,6 +87,9 @@ export function ProjectHeader({
         <NavLink to={`/projets/${project.id}`} end className={tab}>
           Planning
         </NavLink>
+        <NavLink to={`/projets/${project.id}/kanban`} className={tab}>
+          Kanban
+        </NavLink>
         <NavLink to={`/projets/${project.id}/membres`} className={tab}>
           Membres et paramètres
         </NavLink>

@@ -15,6 +15,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ProjectKanbanPage } from './pages/ProjectKanbanPage'
 import { ProjectMembersPage } from './pages/ProjectMembersPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
@@ -51,6 +52,7 @@ export default function App() {
               </Suspense>
             }
           />
+          <Route path="/projets/:projectId/kanban" element={<ProjectKanbanPage />} />
           <Route path="/projets/:projectId/membres" element={<ProjectMembersPage />} />
           <Route path="/profil" element={<ProfilePage />} />
         </Route>
