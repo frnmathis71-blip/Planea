@@ -12,6 +12,7 @@
 | Gantt | SVAR React Gantt (cœur MIT), traduit en français, police d'icônes hébergée avec le site |
 | Comptes | Supabase Auth (e-mail + mot de passe, confirmation, mot de passe oublié) |
 | Données | Supabase Postgres + Row Level Security |
+| Exports | SheetJS (Excel), jsPDF (PDF), canvas (PNG), dans le navigateur |
 | Temps réel | Supabase Realtime (canal privé par projet : changements diffusés par la base + présence) |
 | E-mails | Brevo (SMTP branché sur Supabase) |
 | Hébergement | Fichiers statiques sur OVH mutualisé (`.htaccess` fourni) |
@@ -154,6 +155,18 @@ Migration `20261206000000_comments.sql` :
 
 Le bouton « Mes tâches » n'affiche que les tâches dont on est responsable (avec leurs phases, pour s'y retrouver).
 
+### Exports
+
+Bouton « Exporter » au-dessus du planning, pour tous les rôles. Tout est généré **dans le navigateur**, sans serveur ; les bibliothèques ne sont chargées qu'au premier export.
+
+- **Excel** (SheetJS) : feuille *Planning* (n°, tâche, type, dates en vraies dates Excel, durée, responsable, avancement, prédécesseurs, nombre de commentaires, filtres), feuille *Projet* (période, avancement global, membres) et feuille *Commentaires*.
+- **PDF** (jsPDF, vectoriel) : rapport A4 paysage pour un client ou un prof ; tableau des tâches et Gantt (barres, avancement, jalons, phases, dépendances, ligne « aujourd'hui »), sur plusieurs pages si besoin. L'échelle (jours, semaines, mois) s'adapte à la durée du projet.
+- **Image PNG** : le même Gantt en une seule image haute définition, pour un diaporama.
+
+L'avancement d'une phase et l'avancement global sont la moyenne de leurs tâches, pondérée par la durée.
+
+SheetJS s'installe depuis son propre CDN (`cdn.sheetjs.com`) : la version publiée sur npm n'est plus mise à jour.
+
 ### 4. Déploiement sur OVH
 
 ```bash
@@ -176,7 +189,7 @@ Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htacces
 - [x] 6. Création rapide de tâches : ligne de saisie, tableau éditable au clavier, tâche dessinée à la souris, duplication, réorganisation par glisser-déposer
 - [x] 7. Temps réel : modifications des autres membres visibles sans recharger, avatars des connectés, « Léa modifie… » sur la tâche en cours de modification
 - [x] 8. Commentaires et @mentions, notifications, filtre « mes tâches »
-- [ ] 9. Export Excel et PDF
+- [x] 9. Export Excel, PDF et image PNG
 - [ ] 10. Compte de démo et captures d'écran
 
 **V2 et V3** : voir le cahier des charges (rappels, Kanban, calendrier, livrables, chemin critique, prévu/réalisé, tableau de bord multi-projets, etc.).

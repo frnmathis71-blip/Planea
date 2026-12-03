@@ -17,6 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { CommentPanel } from '../components/comments/CommentPanel'
+import { ExportMenu } from '../export/ExportMenu'
+import type { ExportInput } from '../export/model'
 import { Alert, Button, Spinner } from '../components/ui'
 import type { Comment, Project, ProjectRole, Task, TaskKind } from '../lib/database.types'
 import type { MemberWithProfile } from '../lib/useProject'
@@ -937,6 +939,29 @@ export function ProjectGantt({
     return last ? addDays(last, 1) : (project.start_date && project.start_date > today() ? project.start_date : today())
   }
 
+  // ------------------------------------------------- export
+  const exportInput = useCallback(
+    (): ExportInput => ({
+      project,
+      tasks: [...rowsRef.current.values()],
+      deps: depsRef.current,
+      members: members.map((m) => ({ userId: m.user_id, name: m.profile?.pseudo ?? 'Membre', role: m.role, color: m.profile?.color ?? '#64748b' })),
+      commentCounts: new Map([...commentsRef.current].map(([id, set]) => [id, set.size])),
+      today: today(),
+    }),
+    [members, project],
+  )
+  const exportComments = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('comments')
+      .select('task_id, author_id, body, created_at')
+      .eq('project_id', project.id)
+      .order('created_at', { ascending: true })
+    if (error) throw new Error(error.message)
+    const name = new Map(members.map((m) => [m.user_id, m.profile?.pseudo ?? 'Membre']))
+    return (data ?? []).map((c) => ({ task_id: c.task_id, body: c.body, created_at: c.created_at, author: (c.author_id && name.get(c.author_id)) || 'Ancien membre' }))
+  }, [members, project.id])
+
   const isEmpty = loaded && taskCount === 0
   const Theme = dark ? WillowDark : Willow
   const z = zoomConfig[zoom]
@@ -973,7 +998,7 @@ export function ProjectGantt({
         >
           Mes tâches
         </button>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <SaveIndicator state={saveState} />
           <div role="group" aria-label="Zoom" className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
             {(Object.keys(zoomConfig) as Zoom[]).map((k) => (
@@ -993,6 +1018,7 @@ export function ProjectGantt({
           <Button variant="ghost" onClick={() => void apiRef.current?.exec('scroll-chart', { date: new Date() })}>
             Aujourd’hui
           </Button>
+          {loaded && <ExportMenu getInput={exportInput} loadComments={exportComments} onError={setError} />}
         </div>
       </div>
 

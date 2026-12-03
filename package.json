@@ -15,9 +15,11 @@
     "@svar-ui/core-locales": "^2.6.3",
     "@svar-ui/react-core": "^2.6.2",
     "@svar-ui/react-gantt": "^2.8.4",
+    "jspdf": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
