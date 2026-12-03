@@ -212,15 +212,23 @@ Cette migration corrige aussi un défaut antérieur : supprimer un compte (ou un
 
 Les captures de ce README viennent des données de démo réelles (`docs/captures/`).
 
-### 4. Déploiement sur OVH
+### 4. Déploiement sur OVH (SSH + git)
+
+Le site est compilé par GitHub, pas sur le serveur : à chaque mise à jour de la branche principale, l'action `.github/workflows/deploy.yml` lance les tests, fait `npm run build` et publie le contenu de `dist/` (`.htaccess` compris) dans la branche **`deploy`**. Les valeurs publiques de Supabase sont dans `.env.production`.
+
+Une seule fois, sur le serveur (le dossier du site, ici `~/www`, doit être vide) :
 
 ```bash
-npm run build
+git clone -b deploy https://github.com/frnmathis71-blip/planea.git ~/www
 ```
 
-Le fichier `.env.local` doit être présent au moment du build : les variables y sont intégrées. Sans lui, le site produit n'affiche que l'écran « Configuration requise ».
+Ensuite, après chaque pull request fusionnée (attendre que l'action « Construire le site » soit verte dans l'onglet *Actions*) :
 
-Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htaccess`) à la racine du sous-domaine, par FTP.
+```bash
+cd ~/www && git pull
+```
+
+La branche `deploy` est réécrite à chaque build : si `git pull` refuse, `git fetch && git reset --hard origin/deploy`.
 
 ## Feuille de route
 
