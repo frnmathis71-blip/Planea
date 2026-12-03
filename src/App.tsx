@@ -1,0 +1,41 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { GuestOnly, RequireAuth } from './auth/guards'
+import { AppLayout } from './components/AppLayout'
+import { SetupNotice } from './components/SetupNotice'
+import { isSupabaseConfigured } from './lib/supabase'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
+import { InvitationPage } from './pages/InvitationPage'
+import { LoginPage } from './pages/LoginPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { PrivacyPage } from './pages/PrivacyPage'
+import { ProfilePage } from './pages/ProfilePage'
+import { ProjectPage } from './pages/ProjectPage'
+import { ProjectsPage } from './pages/ProjectsPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { SignupPage } from './pages/SignupPage'
+
+export default function App() {
+  if (!isSupabaseConfigured) return <SetupNotice />
+
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/projets" replace />} />
+      <Route element={<GuestOnly />}>
+        <Route path="/connexion" element={<LoginPage />} />
+        <Route path="/inscription" element={<SignupPage />} />
+        <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
+      </Route>
+      <Route path="/reinitialiser" element={<ResetPasswordPage />} />
+      <Route path="/invitation/:token" element={<InvitationPage />} />
+      <Route path="/confidentialite" element={<PrivacyPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route path="/projets" element={<ProjectsPage />} />
+          <Route path="/projets/:projectId" element={<ProjectPage />} />
+          <Route path="/profil" element={<ProfilePage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  )
+}
