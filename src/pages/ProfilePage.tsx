@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { DemoAccount } from '../components/DemoAccount'
 import { Alert, Avatar, Button, Field } from '../components/ui'
+import { isDemoUser } from '../lib/demo'
 import { frenchError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 
@@ -67,12 +69,13 @@ function ProfileForm() {
   return (
     <div className="mx-auto max-w-xl space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Mon profil</h1>
+      <DemoAccount />
 
       <form onSubmit={save} className="space-y-5 rounded-2xl bg-white p-6 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
         {message && <Alert kind={message.kind}>{message.text}</Alert>}
         <div className="flex items-center gap-4">
           <Avatar name={pseudo || '?'} color={color} size="lg" />
-          <div className="text-sm text-slate-500">{user?.email}</div>
+          <div className="text-sm text-slate-500">{isDemoUser(user) ? 'Compte de démo' : user?.email}</div>
         </div>
         <Field label="Prénom ou pseudo" required maxLength={40} value={pseudo} onChange={(e) => setPseudo(e.target.value)} />
         <fieldset>

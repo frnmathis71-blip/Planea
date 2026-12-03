@@ -840,6 +840,15 @@ export function ProjectGantt({
     [membersKey],
   )
 
+  // téléphone : seulement le nom, la durée et les commentaires, pour laisser la place au nom
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 639px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)')
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+
   const columns = useMemo((): IColumnConfig[] => {
     const shortDate = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })
     const pseudo = (id: string) => memberOptions.find((o) => o.id === id)?.label ?? '—'
@@ -872,8 +881,8 @@ export function ProjectGantt({
       { id: 'comments', header: '💬', width: 48, align: 'center', template: (v: number) => (v ? String(v) : '') },
     ]
     if (canCreate) cols.push(defaultColumns.find((c) => c.id === 'add-task') as IColumnConfig)
-    return cols
-  }, [canCreate, canEdit, memberOptions])
+    return narrow ? cols.filter((c) => ['text', 'duration', 'comments', 'add-task'].includes(String(c.id))).map((c) => (c.id === 'text' ? { ...c, width: 150 } : c)) : cols
+  }, [canCreate, canEdit, memberOptions, narrow])
 
   // oxlint signale à tort les gestionnaires du menu (ils ne lisent les refs qu'au clic)
   /* oxlint-disable react/refs */

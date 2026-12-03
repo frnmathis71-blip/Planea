@@ -5,6 +5,7 @@ import { AppLayout } from './components/AppLayout'
 import { SetupNotice } from './components/SetupNotice'
 import { FullPageSpinner } from './components/ui'
 import { isSupabaseConfigured } from './lib/supabase'
+import { DemoPage } from './pages/DemoPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { InvitationPage } from './pages/InvitationPage'
 import { JoinLinkPage } from './pages/JoinLinkPage'
@@ -35,6 +36,7 @@ export default function App() {
       <Route path="/invitation/:token" element={<InvitationPage />} />
       <Route path="/rejoindre/:token" element={<JoinLinkPage />} />
       <Route path="/confidentialite" element={<PrivacyPage />} />
+      <Route path="/demo" element={<DemoPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/projets" element={<ProjectsPage />} />

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { demoEnabled, startDemo } from '../lib/demo'
 import { safeRedirect } from '../lib/redirect'
 import { AuthLayout } from '../components/AuthLayout'
 import { Alert, Button, Field } from '../components/ui'
@@ -14,6 +15,19 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const redirect = params.get('redirect')
+  const [demoLoading, setDemoLoading] = useState(false)
+
+  async function tryDemo() {
+    setDemoLoading(true)
+    setError(null)
+    try {
+      const id = await startDemo()
+      navigate(`/projets/${id}`, { replace: true })
+    } catch (e) {
+      setError(frenchError((e as { message?: string }).message ?? 'Erreur inconnue'))
+      setDemoLoading(false)
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -61,6 +75,14 @@ export function LoginPage() {
           Se connecter
         </Button>
       </form>
+      {demoEnabled && (
+        <div className="mt-6 border-t border-slate-200 pt-6 text-center dark:border-slate-800">
+          <Button variant="secondary" onClick={tryDemo} loading={demoLoading} className="w-full">
+            Essayer la démo, sans inscription
+          </Button>
+          <p className="mt-2 text-xs text-slate-500">Un projet d’exemple rien que pour toi, gardé 7 jours.</p>
+        </div>
+      )}
     </AuthLayout>
   )
 }

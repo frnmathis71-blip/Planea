@@ -170,6 +170,10 @@ export type Database = {
         Args: { p_token: string }
         Returns: { project_name: string; role: ProjectRole; valid: boolean }[]
       }
+      create_demo_workspace: {
+        Args: Record<string, never>
+        Returns: string
+      }
       join_by_link: { Args: { p_token: string }; Returns: string }
       invitation_preview: {
         Args: { p_token: string }

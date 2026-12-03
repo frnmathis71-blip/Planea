@@ -50,6 +50,8 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await supabase.auth.getUser()
   if (userError || !userData.user) return reply(401, { error: 'Session expirée, reconnecte-toi' })
   const me = userData.user
+  // visiteur du mode démo (connexion anonyme) : pas d'envoi d'e-mail
+  if (me.is_anonymous) return reply(403, { error: 'Crée un compte pour inviter des membres (tu es en mode démo).' })
 
   if (me.email?.toLowerCase() === email) return reply(400, { error: 'Tu ne peux pas t’inviter toi-même' })
 

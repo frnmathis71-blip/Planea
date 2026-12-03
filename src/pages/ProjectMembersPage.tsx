@@ -7,7 +7,9 @@ import { MembersList } from '../components/project/MembersList'
 import { PendingInvitations } from '../components/project/PendingInvitations'
 import { ProjectGate } from '../components/project/ProjectGate'
 import { ProjectHeader } from '../components/project/ProjectHeader'
+import { useAuth } from '../auth/context'
 import { Alert } from '../components/ui'
+import { isDemoUser } from '../lib/demo'
 import { useProject } from '../lib/useProject'
 
 export function ProjectMembersPage() {
@@ -15,6 +17,7 @@ export function ProjectMembersPage() {
   const state = useProject(projectId)
   const [invitesKey, setInvitesKey] = useState(0)
   const canInvite = state.myRole === 'owner' || state.myRole === 'admin'
+  const demo = isDemoUser(useAuth().user)
 
   return (
     <ProjectGate state={state}>
@@ -25,12 +28,15 @@ export function ProjectMembersPage() {
 
           <section className="space-y-4">
             <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Membres ({state.members.length})</h2>
-            {canInvite && !project.archived && (
+            {canInvite && demo && (
+              <Alert kind="info">En mode démo, les invitations sont désactivées. Crée ton compte (menu en haut à droite, « Mon profil ») pour inviter tes vrais coéquipiers.</Alert>
+            )}
+            {canInvite && !demo && !project.archived && (
               <InviteForm projectId={project.id} myRole={state.myRole} onInvited={() => setInvitesKey((k) => k + 1)} />
             )}
             {canInvite && <PendingInvitations projectId={project.id} refreshKey={invitesKey} />}
             <MembersList projectId={project.id} members={state.members} myRole={state.myRole} onChange={state.reload} />
-            {canInvite && !project.archived && <InviteLinks projectId={project.id} />}
+            {canInvite && !demo && !project.archived && <InviteLinks projectId={project.id} />}
           </section>
 
           <DangerZone

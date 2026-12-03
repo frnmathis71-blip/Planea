@@ -36,6 +36,7 @@ export function frenchError(message: string): string {
     [/password should be at least/i, 'Le mot de passe doit contenir au moins 8 caractères.'],
     [/rate limit|too many requests/i, 'Trop de tentatives. Réessaie dans quelques minutes.'],
     [/new password should be different/i, "Le nouveau mot de passe doit être différent de l'ancien."],
+    [/anonymous sign-ins are disabled/i, 'La démo n’est pas activée sur ce serveur.'],
     [/failed to fetch/i, 'Connexion au serveur impossible. Vérifie ta connexion internet.'],
   ]
   return map.find(([re]) => re.test(message))?.[1] ?? message

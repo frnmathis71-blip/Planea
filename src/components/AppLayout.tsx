@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { isDemoUser } from '../lib/demo'
 import { useTheme } from '../lib/theme'
 import { NotificationsMenu } from './NotificationsMenu'
 import { Avatar, Logo } from './ui'
@@ -26,11 +27,20 @@ export function AppLayout() {
   }, [open])
 
   const name = profile?.pseudo ?? user?.email ?? ''
+  const demo = isDemoUser(user)
+  // le planning profite de toute la largeur des grands écrans
+  const width = /^\/projets\/[^/]+\/?$/.test(useLocation().pathname) ? 'max-w-[100rem]' : 'max-w-6xl'
+
+  const logout = async () => {
+    if (demo && !window.confirm('Tu es en mode démo : en te déconnectant, tu ne pourras plus revenir à cet espace. Continuer ?')) return
+    await signOut()
+    navigate('/connexion')
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+        <div className={`mx-auto flex h-14 ${width} items-center gap-4 px-4`}>
           <Link to="/projets" className="text-lg">
             <Logo />
           </Link>
@@ -72,7 +82,7 @@ export function AppLayout() {
                 >
                   <div className="border-b border-slate-100 px-4 py-2 dark:border-slate-800">
                     <p className="truncate text-sm font-medium">{name}</p>
-                    <p className="truncate text-xs text-slate-500">{user?.email}</p>
+                    <p className="truncate text-xs text-slate-500">{demo ? 'Compte de démo' : user?.email}</p>
                   </div>
                   <Link role="menuitem" to="/profil" onClick={() => setOpen(false)} className="block px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
                     Mon profil
@@ -80,10 +90,7 @@ export function AppLayout() {
                   <button
                     role="menuitem"
                     type="button"
-                    onClick={async () => {
-                      await signOut()
-                      navigate('/connexion')
-                    }}
+                    onClick={() => void logout()}
                     className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
                     Se déconnecter
@@ -94,7 +101,19 @@ export function AppLayout() {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+      {demo && (
+        <div className="border-b border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+          <p className={`mx-auto flex ${width} flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm`}>
+            <span>
+              <strong className="font-semibold">Mode démo</strong> : Léa, Hugo et Mme Durand sont des coéquipiers fictifs. Ton espace est gardé 7 jours.
+            </span>
+            <Link to="/profil#compte" className="font-medium underline underline-offset-2 hover:no-underline">
+              Créer mon compte et garder mon travail
+            </Link>
+          </p>
+        </div>
+      )}
+      <main className={`mx-auto w-full ${width} flex-1 px-4 py-6 sm:py-8`}>
         <Outlet />
       </main>
     </div>

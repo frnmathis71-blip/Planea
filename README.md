@@ -2,7 +2,28 @@
 
 **Le planning de Gantt que toute l'équipe fait vivre.** Planea est une application web de planification collaborative : on construit un diagramme de Gantt et on le tient à jour à plusieurs, en ligne, depuis un ordinateur ou un téléphone.
 
-> Projet en cours de construction. Voir la [feuille de route](#feuille-de-route).
+**[Essayer la démo, sans inscription →](https://planea.mondomaine.fr/demo)** : un projet d'exemple rempli, avec trois coéquipiers fictifs, rien que pour vous et gardé 7 jours.
+
+![Le planning d'un exposé d'histoire préparé à trois, en vue semaine](docs/captures/gantt.png)
+
+## En bref
+
+- **Gantt interactif** : glisser, redimensionner, lier les tâches ; les tâches suivantes se décalent toutes seules. Phases, jalons, avancement, zoom jour / semaine / mois, thème sombre.
+- **Saisie rapide** : `Rédaction 12/12 3j` puis Entrée, tableau éditable au clavier comme un tableur, tâche dessinée à la souris, duplication d'une phase entière.
+- **À plusieurs, en direct** : les modifications des autres arrivent sans recharger, on voit qui est connecté et qui modifie quoi.
+- **Commentaires et @mentions** sur chaque tâche, avec notifications.
+- **Rôles** propriétaire, administrateur, membre, lecteur ; invitations par e-mail ou lien partageable.
+- **Exports** Excel, PDF et image, générés dans le navigateur.
+- **Sécurité dans la base** : chaque règle d'accès est une règle Postgres (RLS), pas un bouton masqué.
+
+| | |
+| --- | --- |
+| ![Léa modifie une tâche : son avatar et « Léa modifie… » apparaissent en direct](docs/captures/temps-reel.png) | ![Fil de commentaires avec suggestion de @mention](docs/captures/commentaires.png) |
+| **Temps réel** : Léa modifie « Partie 1 », Camille le voit aussitôt. | **Commentaires** : taper `@` propose les membres du projet. |
+| ![Mes projets et le panneau des notifications](docs/captures/projets-notifications.png) | ![Le même planning en thème sombre](docs/captures/gantt-sombre.png) |
+| **Mes projets** et notifications. | **Thème sombre**. |
+| ![Export PDF : tableau des tâches et Gantt sur une page A4](docs/captures/export-pdf.png) | <img src="docs/captures/mobile.png" alt="Planea sur un téléphone" width="260"> |
+| **Export PDF** pour un client ou un prof. | **Sur téléphone**. |
 
 ## Stack
 
@@ -29,7 +50,9 @@ src/auth/              Session, profil, garde des routes
 src/components/        Mise en page et composants d'interface
 src/pages/             Écrans (connexion, mes projets, projet, profil…)
 src/gantt/             Gantt : intégration SVAR, conversion des données, planification
-src/lib/               Client Supabase, types, utilitaires
+src/lib/               Client Supabase, types, utilitaires, mode démo
+src/export/            Exports Excel, PDF et PNG
+docs/captures/         Captures d'écran du README
 ```
 
 ## Modèle de données
@@ -167,6 +190,28 @@ L'avancement d'une phase et l'avancement global sont la moyenne de leurs tâches
 
 SheetJS s'installe depuis son propre CDN (`cdn.sheetjs.com`) : la version publiée sur npm n'est plus mise à jour.
 
+### Mode démo
+
+Le bouton « Essayer la démo » de l'écran de connexion (et le lien direct `/demo`, à mettre dans un portfolio) ouvre Planea **sans inscription**. Migration `20261207000000_demo.sql`.
+
+- Chaque visiteur reçoit **son propre bac à sable** : une session anonyme Supabase, puis la fonction `create_demo_workspace()` lui crée un exposé d'histoire déjà planifié (phases, jalons, dépendances, commentaires, 2 notifications non lues) et l'ajoute à un second projet, celui de Léa. Les dates suivent le jour de la visite : le planning est toujours « en cours ». Personne ne voit ce que font les autres visiteurs.
+- Les coéquipiers fictifs (Léa, Hugo, Mme Durand) sont des comptes **sans mot de passe et bloqués** : impossible de s'y connecter.
+- Garde-fous côté base pour les visiteurs : pas d'invitation ni de lien d'invitation, pas de rejoindre un vrai projet par lien, 5 projets au maximum. La fonction d'envoi d'e-mails refuse aussi les comptes anonymes.
+- Un bandeau propose de **créer un compte** pour garder son travail : le visiteur saisit son e-mail, le confirme, choisit un mot de passe, et son compte de démo devient un compte normal, projets compris.
+- **Nettoyage** : `purge_demo()` supprime les visiteurs non convertis de plus de 7 jours et les projets qui n'ont plus que des coéquipiers fictifs. Elle est programmée chaque nuit (3 h 17) si l'extension `pg_cron` est active au moment de la migration ; sinon, la lancer à la main dans *SQL Editor* : `select public.purge_demo();`.
+
+Pour l'activer :
+
+1. Exécuter la migration `20261207000000_demo.sql` (avant, activer *Database → Extensions → pg_cron* pour la purge automatique).
+2. *Authentication → Sign In / Providers* : activer **Allow anonymous sign-ins**. Recommandé : activer aussi un captcha (*Attack Protection*, hCaptcha ou Turnstile) pour éviter la création massive de comptes anonymes.
+3. Dans `.env.local` : `VITE_DEMO_ENABLED=true`, puis refaire le build.
+
+Sans ces réglages, le bouton n'apparaît pas et `/demo` affiche « Démo indisponible ».
+
+Cette migration corrige aussi un défaut antérieur : supprimer un compte (ou un projet) échouait quand la personne avait créé ou modifié des tâches, à cause de l'historique des modifications.
+
+Les captures de ce README viennent des données de démo réelles (`docs/captures/`).
+
 ### 4. Déploiement sur OVH
 
 ```bash
@@ -190,6 +235,6 @@ Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htacces
 - [x] 7. Temps réel : modifications des autres membres visibles sans recharger, avatars des connectés, « Léa modifie… » sur la tâche en cours de modification
 - [x] 8. Commentaires et @mentions, notifications, filtre « mes tâches »
 - [x] 9. Export Excel, PDF et image PNG
-- [ ] 10. Compte de démo et captures d'écran
+- [x] 10. Mode démo sans inscription, captures d'écran, README
 
 **V2 et V3** : voir le cahier des charges (rappels, Kanban, calendrier, livrables, chemin critique, prévu/réalisé, tableau de bord multi-projets, etc.).
