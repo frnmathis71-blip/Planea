@@ -28,8 +28,14 @@ export function useGridKeyboard(
   containerRef: RefObject<HTMLElement | null>,
   columnIds: string[],
   editable: boolean,
+  /** Entrée sur une cellule : renvoie true si l'action est prise en charge (ex. ouvrir les commentaires). */
+  onActivate?: (row: string, col: string) => boolean,
 ) {
   const cell = useRef<Cell | null>(null)
+  const activateRef = useRef(onActivate)
+  useEffect(() => {
+    activateRef.current = onActivate
+  }, [onActivate])
   const colsRef = useRef(columnIds)
   useEffect(() => {
     colsRef.current = columnIds
@@ -167,6 +173,7 @@ export function useGridKeyboard(
         case 'F2':
           e.preventDefault()
           e.stopPropagation()
+          if (activateRef.current?.(cur.row, cur.col)) return
           openEditor(cur)
           return
         default:

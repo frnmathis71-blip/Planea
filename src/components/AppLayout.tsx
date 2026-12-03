@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { useTheme } from '../lib/theme'
+import { NotificationsMenu } from './NotificationsMenu'
 import { Avatar, Logo } from './ui'
 
 export function AppLayout() {
@@ -44,6 +45,7 @@ export function AppLayout() {
             </NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <NotificationsMenu />
             <button
               type="button"
               onClick={toggle}

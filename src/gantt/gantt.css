@@ -78,3 +78,13 @@
   pointer-events: none;
   transform: translateY(-50%);
 }
+
+/* colonne 💬 : un clic ouvre le fil de commentaires */
+.planea-gantt .wx-cell[data-col-id=':comments'] {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-brand-700, #4338ca);
+}
+.planea-gantt .wx-cell[data-col-id=':comments']:hover {
+  background: rgb(99 102 241 / 0.08);
+}

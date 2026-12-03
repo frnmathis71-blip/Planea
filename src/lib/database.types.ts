@@ -88,6 +88,39 @@ export type TaskDependency = {
   type: 'finish_to_start'
 }
 
+export type Comment = {
+  id: string
+  project_id: string
+  task_id: string
+  author_id: string | null
+  body: string
+  mentions: string[]
+  created_at: string
+}
+
+export type NotificationType = 'mention' | 'comment'
+
+export type NotificationPayload = {
+  project_id?: string
+  project_name?: string
+  task_id?: string
+  task_title?: string
+  comment_id?: string
+  author_id?: string
+  author_name?: string
+  excerpt?: string
+}
+
+export type AppNotification = {
+  id: string
+  recipient_id: string
+  type: NotificationType | string
+  link: string | null
+  payload: NotificationPayload
+  read: boolean
+  created_at: string
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -113,6 +146,8 @@ export type Database = {
         Pick<Task, 'project_id' | 'title' | 'start_date' | 'end_date'> & Partial<Task>
       >
       task_dependencies: Table<TaskDependency, Omit<TaskDependency, 'type'> & Partial<Pick<TaskDependency, 'type'>>, never>
+      comments: Table<Comment, Pick<Comment, 'project_id' | 'task_id' | 'author_id' | 'body'> & Partial<Pick<Comment, 'mentions'>>, never>
+      notifications: Table<AppNotification, never, Partial<Pick<AppNotification, 'read'>>>
     }
     Views: Record<string, never>
     Functions: {

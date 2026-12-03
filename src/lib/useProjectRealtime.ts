@@ -11,7 +11,7 @@ import { supabase } from './supabase'
  * jamais de la présence, qu'un navigateur pourrait falsifier.
  */
 
-export type DbTable = 'tasks' | 'task_dependencies' | 'project_members' | 'projects'
+export type DbTable = 'tasks' | 'task_dependencies' | 'project_members' | 'projects' | 'comments'
 
 export type DbChange = {
   table: DbTable

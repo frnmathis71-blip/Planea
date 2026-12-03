@@ -142,6 +142,18 @@ Dans le tableau de bord Supabase, *Realtime → Settings* : décocher **Allow pu
 
 Règle en cas de modification simultanée : la dernière modification enregistrée l'emporte. Une tâche ouverte par quelqu'un d'autre affiche « Léa modifie… », et un bandeau prévient si on la sélectionne. Après une coupure réseau, le planning se resynchronise tout seul au retour de la connexion.
 
+### Commentaires, @mentions et notifications
+
+Migration `20261206000000_comments.sql` :
+
+- chaque tâche a son fil de commentaires : colonne 💬 du tableau (clic ou Entrée), bouton « 💬 Commentaires » ou clic droit. Tous les membres, lecteurs compris, peuvent commenter ;
+- taper `@` propose les membres du projet ; la personne mentionnée reçoit une notification (cloche en haut à droite), le responsable de la tâche aussi quand on commente sa tâche. Cliquer sur la notification ouvre directement la tâche et son fil ;
+- les notifications sont créées **par la base** (déclencheur), jamais par le navigateur : impossible d'en fabriquer de fausses. Seuls les membres du projet comptent comme mentions, et on garde les 200 dernières notifications par personne ;
+- un commentaire ne se modifie pas : son auteur le supprime (le propriétaire et les administrateurs peuvent aussi supprimer ceux des autres) ;
+- les commentaires arrivent en direct sur le canal du projet, les notifications sur un canal privé `user:<id>` que seule la personne concernée peut écouter.
+
+Le bouton « Mes tâches » n'affiche que les tâches dont on est responsable (avec leurs phases, pour s'y retrouver).
+
 ### 4. Déploiement sur OVH
 
 ```bash
@@ -163,7 +175,7 @@ Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htacces
 - [x] 5. Gantt interactif : déplacer, redimensionner, dépendances avec décalage automatique des tâches suivantes, jalons, phases repliables, avancement, zoom jour/semaine/mois, week-ends grisés, ligne « aujourd'hui », thème sombre
 - [x] 6. Création rapide de tâches : ligne de saisie, tableau éditable au clavier, tâche dessinée à la souris, duplication, réorganisation par glisser-déposer
 - [x] 7. Temps réel : modifications des autres membres visibles sans recharger, avatars des connectés, « Léa modifie… » sur la tâche en cours de modification
-- [ ] 8. Commentaires et @mentions, filtre « mes tâches »
+- [x] 8. Commentaires et @mentions, notifications, filtre « mes tâches »
 - [ ] 9. Export Excel et PDF
 - [ ] 10. Compte de démo et captures d'écran
 

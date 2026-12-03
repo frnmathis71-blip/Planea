@@ -14,6 +14,18 @@ export function formatDate(iso: string | null | undefined): string {
   return dateFmt.format(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso))
 }
 
+const rtf = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' })
+const shortFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+
+/** « à l’instant », « il y a 5 min », « hier », puis la date. */
+export function timeAgo(iso: string, now: Date = new Date()): string {
+  const diff = (now.getTime() - new Date(iso).getTime()) / 1000
+  if (diff < 45) return 'à l’instant'
+  if (diff < 3600) return rtf.format(-Math.round(diff / 60), 'minute')
+  if (diff < 86400) return rtf.format(-Math.round(diff / 3600), 'hour')
+  if (diff < 7 * 86400) return rtf.format(-Math.round(diff / 86400), 'day')
+  return shortFmt.format(new Date(iso))
+}
 
 /** Traduit les messages d'erreur Supabase les plus courants. */
 export function frenchError(message: string): string {

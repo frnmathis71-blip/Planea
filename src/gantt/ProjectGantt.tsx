@@ -14,9 +14,11 @@ import {
 } from '@svar-ui/react-gantt'
 import '@svar-ui/react-gantt/all.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { CommentPanel } from '../components/comments/CommentPanel'
 import { Alert, Button, Spinner } from '../components/ui'
-import type { Project, ProjectRole, Task, TaskKind } from '../lib/database.types'
+import type { Comment, Project, ProjectRole, Task, TaskKind } from '../lib/database.types'
 import type { MemberWithProfile } from '../lib/useProject'
 import { frenchError } from '../lib/format'
 import { supabase } from '../lib/supabase'
@@ -56,6 +58,16 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
 /** Les changements venus des autres membres passent par SVAR avec `remote: true` : on ne les réenregistre pas. */
 const isRemote = (ev: unknown) => !!(ev as { remote?: boolean } | null)?.remote
+
+/** Commentaires du projet, regroupés par tâche (pour les compteurs 💬). */
+function groupComments(rows: Pick<Comment, 'id' | 'task_id'>[]) {
+  const byTask = new Map<string, Set<string>>()
+  for (const c of rows) {
+    if (!byTask.has(c.task_id)) byTask.set(c.task_id, new Set())
+    byTask.get(c.task_id)!.add(c.id)
+  }
+  return byTask
+}
 
 /** Au-delà, une resynchronisation recharge simplement tout le Gantt. */
 const RESYNC_REBUILD_LIMIT = 40
@@ -104,11 +116,21 @@ export function ProjectGantt({
   const [sidebarEditing, setSidebarEditing] = useState<string | null>(null)
   const [cellEditing, setCellEditing] = useState<string | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
+  // commentaires : identifiants par tâche (compteur de la colonne 💬), tâche dont le fil est ouvert
+  const commentsRef = useRef(new Map<string, Set<string>>())
+  const [commentTask, setCommentTask] = useState<string | null>(null)
+  const commentTaskRef = useRef<string | null>(null)
+  const [panelTick, setPanelTick] = useState(0)
+  // filtre « Mes tâches »
+  const [mine, setMine] = useState(false)
+  const [myCount, setMyCount] = useState<number | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const load = useCallback(async () => {
-    const [tasksRes, depsRes] = await Promise.all([
+    const [tasksRes, depsRes, commentsRes] = await Promise.all([
       supabase.from('tasks').select('*').eq('project_id', project.id),
       supabase.from('task_dependencies').select('source_id, target_id').eq('project_id', project.id),
+      supabase.from('comments').select('id, task_id').eq('project_id', project.id),
     ])
     const err = tasksRes.error ?? depsRes.error
     if (err) {
@@ -117,6 +139,8 @@ export function ProjectGantt({
     }
     rowsRef.current = new Map((tasksRes.data ?? []).map((t) => [t.id, t]))
     depsRef.current = depsRes.data ?? []
+    // les compteurs de commentaires sont un bonus : une erreur ici ne bloque pas le planning
+    commentsRef.current = groupComments(commentsRes.data ?? [])
     setTaskCount(rowsRef.current.size)
     loadedRef.current = true
     setLoaded(true)
@@ -381,12 +405,16 @@ export function ProjectGantt({
   // Données redonnées à SVAR à chaque (re)montage : chargement, zoom, thème.
   // Lecture volontaire des refs : elles contiennent l'état le plus récent, et ce
   // calcul n'a lieu que lorsque le Gantt est reconstruit (version, zoom, thème).
+  /* oxlint-disable react/refs */
   const data = useMemo(
-    // oxlint-disable-next-line react/refs
-    () => ({ tasks: toGanttTasks([...rowsRef.current.values()]), links: toGanttLinks(depsRef.current) }),
+    () => ({
+      tasks: toGanttTasks([...rowsRef.current.values()]).map((t) => ({ ...t, comments: commentsRef.current.get(String(t.id))?.size ?? 0 })),
+      links: toGanttLinks(depsRef.current),
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [version, zoom, dark, canEdit, canCreate, membersKey],
   )
+  /* oxlint-enable react/refs */
 
   // ------------------------------------------------- modifications des autres
   // Chaque changement reçu met d'abord à jour rowsRef/depsRef, puis SVAR avec
@@ -467,11 +495,21 @@ export function ProjectGantt({
   const resync = useCallback(async () => {
     if (!loadedRef.current) return
     await queue.current // mes propres écritures d'abord
-    const [tasksRes, depsRes] = await Promise.all([
+    const [tasksRes, depsRes, commentsRes] = await Promise.all([
       supabase.from('tasks').select('*').eq('project_id', project.id),
       supabase.from('task_dependencies').select('source_id, target_id').eq('project_id', project.id),
+      supabase.from('comments').select('id, task_id').eq('project_id', project.id),
     ])
     if (tasksRes.error || depsRes.error) return
+    if (!commentsRes.error) {
+      const before = commentsRef.current
+      const after = groupComments(commentsRes.data ?? [])
+      commentsRef.current = after
+      for (const id of new Set([...before.keys(), ...after.keys()])) {
+        const n = after.get(id)?.size ?? 0
+        if (n !== (before.get(id)?.size ?? 0) && shown(id)) await apiRef.current?.exec('update-task', { id, task: { comments: n }, remote: true } as never)
+      }
+    }
     const plan = resyncPlan(rowsRef.current, tasksRes.data ?? [], depsRef.current, depsRes.data ?? [])
     const size = plan.upserts.length + plan.deletes.length + plan.addDeps.length + plan.removeDeps.length
     if (size === 0) return
@@ -485,7 +523,24 @@ export function ProjectGantt({
     for (const d of plan.removeDeps) await applyDep(d, false)
     for (const t of plan.upserts) await applyUpsert(t)
     for (const d of plan.addDeps) await applyDep(d, true)
-  }, [applyDelete, applyDep, applyUpsert, project.id, rebuild])
+  }, [applyDelete, applyDep, applyUpsert, project.id, rebuild, shown])
+
+  /** Met à jour le compteur 💬 d'une tâche (mes commentaires, ou ceux reçus en direct). */
+  const countComment = useCallback(
+    async (c: Pick<Comment, 'id' | 'task_id'>, added: boolean) => {
+      // une suppression reçue en direct peut ne porter que l'identifiant : on retrouve la tâche
+      let taskId = c.task_id
+      if (!taskId) for (const [tid, ids] of commentsRef.current) if (ids.has(c.id)) taskId = tid
+      if (!taskId) return
+      const ids = commentsRef.current.get(taskId) ?? new Set<string>()
+      if (added === ids.has(c.id)) return // déjà compté (écho de mon propre commentaire)
+      if (added) ids.add(c.id)
+      else ids.delete(c.id)
+      commentsRef.current.set(taskId, ids)
+      if (shown(taskId)) await apiRef.current?.exec('update-task', { id: taskId, task: { comments: ids.size }, remote: true } as never)
+    },
+    [shown],
+  )
 
   const handleRemote = useCallback(
     async (ev: RealtimeEvent) => {
@@ -498,9 +553,12 @@ export function ProjectGantt({
       } else if (c.table === 'task_dependencies') {
         const row = (c.op === 'DELETE' ? c.old : c.record) as Dependency | null
         if (row?.source_id && row.target_id) await applyDep(row, c.op !== 'DELETE')
+      } else if (c.table === 'comments') {
+        const row = (c.op === 'DELETE' ? c.old : c.record) as Pick<Comment, 'id' | 'task_id'> | null
+        if (row?.id) await countComment(row, c.op !== 'DELETE')
       }
     },
-    [applyDelete, applyDep, applyUpsert, resync],
+    [applyDelete, applyDep, applyUpsert, countComment, resync],
   )
 
   // Les changements reçus sont appliqués un par un, dans l'ordre d'arrivée.
@@ -682,6 +740,97 @@ export function ProjectGantt({
     return () => root.removeEventListener('pointerdown', onDown)
   }, [api, canCreate, createTask])
 
+  // ------------------------------------------------- commentaires
+  const openComments = useCallback((id: string) => {
+    commentTaskRef.current = id
+    setCommentTask(id)
+  }, [])
+  const closeComments = useCallback(() => {
+    commentTaskRef.current = null
+    setCommentTask(null)
+  }, [])
+  // relu quand la tâche change (titre, dates, suppression) : voir panelTick
+  const panelTask = useMemo(
+    // oxlint-disable-next-line react/refs
+    () => (commentTask ? (rowsRef.current.get(commentTask) ?? null) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [commentTask, panelTick],
+  )
+  const onCommentChange = useCallback((c: Pick<Comment, 'id' | 'task_id'>, added: boolean) => void countComment(c, added), [countComment])
+
+  // le titre et les dates du panneau suivent les modifications de la tâche (les miennes comme celles des autres)
+  useEffect(() => {
+    if (!api) return
+    const bump = (ev: { id?: unknown }) => {
+      if (ev?.id != null && String(ev.id) === commentTaskRef.current) setTimeout(() => setPanelTick((t) => t + 1))
+    }
+    const tag = Symbol('comments-panel')
+    api.on('update-task', bump, { tag })
+    api.on('delete-task', bump, { tag })
+    return () => api.detach(tag)
+  }, [api])
+
+  // lien d'une notification : /projets/<id>?tache=<id>
+  const linkedTask = searchParams.get('tache')
+  useEffect(() => {
+    if (!linkedTask || !loaded || !api) return
+    const row = rowsRef.current.get(linkedTask)
+    if (row) {
+      if (mine && row.assignee_id !== user?.id) setMine(false)
+      void api.exec('select-task', { id: linkedTask, show: true })
+      openComments(linkedTask)
+    } else {
+      setError('Cette tâche n’existe plus.')
+    }
+    setSearchParams(
+      (p) => {
+        p.delete('tache')
+        return p
+      },
+      { replace: true },
+    )
+  }, [api, linkedTask, loaded, mine, openComments, setSearchParams, user?.id])
+
+  // ------------------------------------------------- filtre « Mes tâches »
+  useEffect(() => {
+    if (!api) return
+    const me = user?.id
+    let timer = 0
+    const apply = () => {
+      if (!mine || !me) {
+        setMyCount(null)
+        void api.exec('filter-tasks', {} as never)
+        return
+      }
+      let n = 0
+      for (const r of rowsRef.current.values()) if (r.assignee_id === me) n++
+      setMyCount(n)
+      // les phases parentes restent affichées pour situer la tâche
+      void api.exec('filter-tasks', { filter: (t: ITask) => t.assignee === me, open: true } as never)
+    }
+    apply()
+    if (!mine) return
+    // une tâche réattribuée, ajoutée ou supprimée : on refiltre
+    const later = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(apply, 50)
+    }
+    const tag = Symbol('mine-filter')
+    api.on(
+      'update-task',
+      (ev: { task?: Partial<ITask> }) => {
+        if (ev.task && 'assignee' in ev.task) later()
+      },
+      { tag },
+    )
+    api.on('add-task', later, { tag })
+    api.on('delete-task', later, { tag })
+    return () => {
+      clearTimeout(timer)
+      api.detach(tag)
+    }
+  }, [api, mine, user?.id])
+
   // ------------------------------------------------- tableau éditable (grille)
   const memberOptions = useMemo(
     () => [{ id: '', label: '—' }, ...members.map((m) => ({ id: m.user_id, label: m.profile?.pseudo ?? 'Membre' }))],
@@ -717,13 +866,28 @@ export function ProjectGantt({
         template: (v: string) => (v ? pseudo(v) : '—'),
       },
       { id: 'progress', header: '%', width: 56, align: 'center', editor: editable ? 'text' : undefined, template: (v: number) => `${Math.round(v ?? 0)} %` },
+      // clic ou Entrée : ouvre le fil de commentaires
+      { id: 'comments', header: '💬', width: 48, align: 'center', template: (v: number) => (v ? String(v) : '') },
     ]
     if (canCreate) cols.push(defaultColumns.find((c) => c.id === 'add-task') as IColumnConfig)
     return cols
   }, [canCreate, canEdit, memberOptions])
 
+  // oxlint signale à tort les gestionnaires du menu (ils ne lisent les refs qu'au clic)
+  /* oxlint-disable react/refs */
   const menuOptions = useMemo(() => {
-    const opts = getMenuOptions().filter((o) => !['cut-task', 'copy-task', 'paste-task'].includes(String(o.id)))
+    const all = getMenuOptions().filter((o) => !['cut-task', 'copy-task', 'paste-task'].includes(String(o.id)))
+    const commentsItem = {
+      id: 'comments-task',
+      text: 'Commentaires',
+      icon: 'wxi-edit',
+      handler: (ev: { context?: { id?: unknown } }) => {
+        if (ev.context?.id) openComments(String(ev.context.id))
+      },
+    } as (typeof all)[number]
+    // un lecteur (ou un projet archivé) ne peut que commenter
+    if (!canEdit) return [commentsItem]
+    const opts = [commentsItem, ...all]
     if (!canCreate) return opts.filter((o) => !['add-task', 'delete-task'].includes(String(o.id)))
     // « Dupliquer » juste après « Modifier »
     const at = opts.findIndex((o) => o.id === 'edit-task') + 1
@@ -737,10 +901,32 @@ export function ProjectGantt({
       },
     } as (typeof opts)[number])
     return opts
-  }, [canCreate, duplicate])
+  }, [canCreate, canEdit, duplicate, openComments])
+  /* oxlint-enable react/refs */
 
   const gridColumnIds = useMemo(() => columns.map((c) => String(c.id)).filter((id) => id !== 'add-task'), [columns])
-  useGridKeyboard(api, containerRef, gridColumnIds, canEdit)
+  const activateCell = useCallback(
+    (row: string, col: string) => {
+      if (col !== 'comments') return false
+      openComments(row)
+      return true
+    },
+    [openComments],
+  )
+  useGridKeyboard(api, containerRef, gridColumnIds, canEdit, activateCell)
+
+  // clic sur une cellule 💬 : ouvre le fil
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root || !api) return
+    const onClick = (e: MouseEvent) => {
+      const cell = (e.target as HTMLElement).closest('.wx-cell[data-col-id=":comments"], .wx-cell[data-col-id="comments"]')
+      const id = cell?.closest<HTMLElement>('.wx-row')?.dataset.id
+      if (id) openComments(id.replace(/^:/, ''))
+    }
+    root.addEventListener('click', onClick)
+    return () => root.removeEventListener('click', onClick)
+  }, [api, openComments])
 
   const editorItems = useMemo(() => getEditorItems().filter((i) => i.key !== 'details'), [])
 
@@ -772,6 +958,21 @@ export function ProjectGantt({
             </Button>
           </>
         )}
+        <Button variant="ghost" onClick={() => selected && openComments(selected)} disabled={!selected} title="Commentaires de la tâche sélectionnée">
+          💬 Commentaires
+        </Button>
+        <button
+          type="button"
+          aria-pressed={mine}
+          onClick={() => setMine((v) => !v)}
+          className={`rounded-lg px-3 py-2 text-sm font-medium ring-1 ${
+            mine
+              ? 'bg-brand-600 text-white ring-brand-600'
+              : 'text-slate-700 ring-slate-300 hover:bg-slate-50 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800'
+          }`}
+        >
+          Mes tâches
+        </button>
         <div className="ml-auto flex items-center gap-2">
           <SaveIndicator state={saveState} />
           <div role="group" aria-label="Zoom" className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
@@ -853,6 +1054,11 @@ export function ProjectGantt({
             </Theme>
           </Locale>
         )}
+        {!isEmpty && myCount === 0 && (
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 px-4 text-center text-sm text-slate-500">
+            Aucune tâche ne t’est attribuée dans ce projet.
+          </div>
+        )}
         {isEmpty && (
           <div className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm text-slate-500">
             {canCreate ? 'Ajoute ta première tâche avec « + Tâche ».' : 'Aucune tâche pour l’instant.'}
@@ -862,8 +1068,23 @@ export function ProjectGantt({
       <p className="hidden text-xs text-slate-500 sm:block">
         Glisse une barre pour la déplacer, tire ses bords pour changer sa durée, glisse sur une ligne vide pour dessiner une tâche.
         Pour une dépendance, clique sur le rond à droite d’une tâche puis sur le rond à gauche de la suivante. Dans le tableau,
-        double-clic sur une cellule pour la modifier. Clic droit pour plus d’options (dupliquer, déplacer, supprimer).
+        double-clic sur une cellule pour la modifier. Clic sur 💬 pour commenter une tâche (tape @ pour prévenir quelqu’un).
+        Clic droit pour plus d’options (dupliquer, déplacer, supprimer).
       </p>
+
+      {commentTask && user && (
+        <CommentPanel
+          key={commentTask}
+          projectId={project.id}
+          task={panelTask}
+          members={members}
+          myId={user.id}
+          canModerate={myRole === 'owner' || myRole === 'admin'}
+          listen={listen}
+          onChange={onCommentChange}
+          onClose={closeComments}
+        />
+      )}
     </div>
   )
 }
