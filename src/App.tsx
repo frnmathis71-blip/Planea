@@ -1,7 +1,9 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { GuestOnly, RequireAuth } from './auth/guards'
 import { AppLayout } from './components/AppLayout'
 import { SetupNotice } from './components/SetupNotice'
+import { FullPageSpinner } from './components/ui'
 import { isSupabaseConfigured } from './lib/supabase'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { InvitationPage } from './pages/InvitationPage'
@@ -11,10 +13,12 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ProjectMembersPage } from './pages/ProjectMembersPage'
-import { ProjectPage } from './pages/ProjectPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SignupPage } from './pages/SignupPage'
+
+// Le Gantt (SVAR) est volumineux : on ne le charge qu'à l'ouverture d'un projet.
+const ProjectPage = lazy(() => import('./pages/ProjectPage').then((m) => ({ default: m.ProjectPage })))
 
 export default function App() {
   if (!isSupabaseConfigured) return <SetupNotice />
@@ -34,7 +38,14 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/projets" element={<ProjectsPage />} />
-          <Route path="/projets/:projectId" element={<ProjectPage />} />
+          <Route
+            path="/projets/:projectId"
+            element={
+              <Suspense fallback={<FullPageSpinner />}>
+                <ProjectPage />
+              </Suspense>
+            }
+          />
           <Route path="/projets/:projectId/membres" element={<ProjectMembersPage />} />
           <Route path="/profil" element={<ProfilePage />} />
         </Route>

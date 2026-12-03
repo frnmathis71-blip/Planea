@@ -1,0 +1,38 @@
+/* Ajustements de SVAR Gantt pour Planea */
+
+.planea-gantt .wx-willow-theme,
+.planea-gantt .wx-willow-dark-theme {
+  height: 100%;
+  --wx-font-family: var(--font-sans);
+  --wx-gantt-task-color: var(--color-brand-500);
+  --wx-gantt-task-fill-color: var(--color-brand-700);
+  --wx-gantt-select-color: color-mix(in srgb, var(--color-brand-500) 12%, transparent);
+}
+
+/* Week-ends grisés (vue Jour) */
+.planea-gantt .wx-weekend {
+  background: color-mix(in srgb, #94a3b8 14%, transparent);
+}
+
+/* Jour courant : en-tête accentué + ligne verticale rouge sur toute la hauteur */
+.planea-gantt .wx-gantt-holidays .planea-today {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.planea-gantt .wx-scale .planea-today {
+  position: relative;
+  color: var(--color-brand-600);
+  font-weight: 700;
+}
+.planea-gantt .wx-scale .planea-today::after,
+.planea-gantt .wx-gantt-holidays .planea-today::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: #ef4444;
+  pointer-events: none;
+}

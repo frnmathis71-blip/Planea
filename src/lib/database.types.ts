@@ -81,6 +81,13 @@ export type Task = {
   updated_at: string
 }
 
+export type TaskDependency = {
+  project_id: string
+  source_id: string
+  target_id: string
+  type: 'finish_to_start'
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -103,8 +110,9 @@ export type Database = {
       >
       tasks: Table<
         Task,
-        Pick<Task, 'project_id' | 'title' | 'start_date' | 'end_date'> & Partial<Omit<Task, 'id'>>
+        Pick<Task, 'project_id' | 'title' | 'start_date' | 'end_date'> & Partial<Task>
       >
+      task_dependencies: Table<TaskDependency, Omit<TaskDependency, 'type'> & Partial<Pick<TaskDependency, 'type'>>, never>
     }
     Views: Record<string, never>
     Functions: {

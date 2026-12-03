@@ -9,6 +9,7 @@
 | Brique | Choix |
 | --- | --- |
 | Front | React 19 + Vite + TypeScript, Tailwind CSS 4, React Router |
+| Gantt | SVAR React Gantt (cœur MIT), traduit en français, police d'icônes hébergée avec le site |
 | Comptes | Supabase Auth (e-mail + mot de passe, confirmation, mot de passe oublié) |
 | Données | Supabase Postgres + Row Level Security |
 | Temps réel | Supabase Realtime |
@@ -26,6 +27,7 @@ public/.htaccess       Réécriture vers index.html + HTTPS pour OVH
 src/auth/              Session, profil, garde des routes
 src/components/        Mise en page et composants d'interface
 src/pages/             Écrans (connexion, mes projets, projet, profil…)
+src/gantt/             Gantt : intégration SVAR, conversion des données, planification
 src/lib/               Client Supabase, types, utilitaires
 ```
 
@@ -81,7 +83,7 @@ npx supabase functions deploy send-invitation
 
 Si l'e-mail ne part pas (clé absente, quota Brevo atteint), l'invitation est quand même créée et l'interface affiche le lien à transmettre à la main. Chaque personne est limitée à 30 invitations par 24 h pour préserver le quota gratuit de Brevo (300 e-mails par jour).
 
-Tests du gabarit d'e-mail :
+Tests du gabarit d'e-mail (Deno) :
 
 ```bash
 npx deno test supabase/functions/_shared/
@@ -94,6 +96,19 @@ cp .env.example .env.local   # puis renseigner l'URL et la clé anon
 npm install
 npm run dev
 ```
+
+Tests unitaires (conversion des dates, décalage des tâches, contrôle des dépendances) :
+
+```bash
+npm test
+```
+
+### Notes sur le Gantt
+
+- Les dates de fin sont **incluses** en base (une tâche du 2 au 5 dure 4 jours). SVAR travaille en fin exclusive : la conversion est faite dans `src/gantt/mapping.ts`.
+- La version gratuite de SVAR ne décale pas les tâches dépendantes : c'est fait dans `src/gantt/schedule.ts` (dépendances « fin → début », jamais d'avance, seulement des reports, boucles refusées).
+- Les dates d'une phase découlent de ses tâches.
+- Une dépendance se crée en cliquant sur le rond à droite d'une tâche puis sur le rond à gauche de la suivante.
 
 ### 4. Déploiement sur OVH
 
@@ -113,7 +128,7 @@ Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htacces
 - [x] 2. Inscription, connexion, confirmation d'e-mail, mot de passe oublié
 - [x] 3. Page « Mes projets », création, archivage, suppression, profil, règles RLS
 - [x] 4. Invitations par e-mail (Edge Function + Brevo), lien d'invitation partageable, gestion des rôles, retrait de membres, transfert de propriété
-- [ ] 5. Gantt interactif (déplacer, redimensionner, dépendances, jalons, avancement)
+- [x] 5. Gantt interactif : déplacer, redimensionner, dépendances avec décalage automatique des tâches suivantes, jalons, phases repliables, avancement, zoom jour/semaine/mois, week-ends grisés, ligne « aujourd'hui », thème sombre
 - [ ] 6. Création rapide de tâches (ligne de saisie, tableau éditable, duplication)
 - [ ] 7. Temps réel + avatars des connectés
 - [ ] 8. Commentaires et @mentions, filtre « mes tâches »
