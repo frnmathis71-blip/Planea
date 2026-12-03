@@ -5,6 +5,7 @@ import { AppLayout } from './components/AppLayout'
 import { SetupNotice } from './components/SetupNotice'
 import { FullPageSpinner } from './components/ui'
 import { isSupabaseConfigured } from './lib/supabase'
+import { DashboardPage } from './pages/DashboardPage'
 import { DemoPage } from './pages/DemoPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { emailEnabled } from './lib/features'
@@ -27,7 +28,7 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/projets" replace />} />
+      <Route path="/" element={<Navigate to="/tableau-de-bord" replace />} />
       <Route element={<GuestOnly />}>
         <Route path="/connexion" element={<LoginPage />} />
         <Route path="/inscription" element={<SignupPage />} />
@@ -40,6 +41,7 @@ export default function App() {
       <Route path="/demo" element={<DemoPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
+          <Route path="/tableau-de-bord" element={<DashboardPage />} />
           <Route path="/projets" element={<ProjectsPage />} />
           <Route
             path="/projets/:projectId"
