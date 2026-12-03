@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { notifyProjectsChanged } from '../../lib/useMyProjects'
 import { useAuth } from '../../auth/context'
 import type { Project, ProjectRole } from '../../lib/database.types'
 import { frenchError } from '../../lib/format'
@@ -34,6 +35,7 @@ export function DangerZone({
     const { error } = await action()
     setBusy(false)
     if (error) return setError(frenchError(error.message))
+    notifyProjectsChanged()
     after()
   }
 
