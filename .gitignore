@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Site prêt à envoyer sur OVH (généré)
+planea-site.zip
