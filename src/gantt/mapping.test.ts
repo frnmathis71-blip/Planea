@@ -27,7 +27,7 @@ describe('mapping base <-> Gantt', () => {
   it('fin incluse en base -> fin exclusive dans le Gantt, et retour identique', () => {
     const g = toGanttTask(row())
     expect(g.end).toEqual(new Date(2026, 11, 4))
-    expect(fromGanttTask(g)).toEqual({ title: 'Recherche', kind: 'task', start_date: '2026-12-01', end_date: '2026-12-03', progress: 40, parent_id: null })
+    expect(fromGanttTask(g)).toEqual({ title: 'Recherche', kind: 'task', start_date: '2026-12-01', end_date: '2026-12-03', progress: 40, parent_id: null, assignee_id: null })
   })
 
   it('jalon : début = fin', () => {
@@ -44,6 +44,12 @@ describe('mapping base <-> Gantt', () => {
   it('ignore l’heure, borne l’avancement et évite une durée nulle', () => {
     const p = fromGanttTask({ text: ' X ', type: 'task', start: new Date(2026, 11, 5, 15, 30), end: new Date(2026, 11, 5, 18), progress: 140 })
     expect(p).toMatchObject({ title: 'X', start_date: '2026-12-05', end_date: '2026-12-05', progress: 100 })
+  })
+
+  it('responsable aller-retour, avancement saisi en texte', () => {
+    expect(fromGanttTask(toGanttTask(row({ assignee_id: 'u1' }))).assignee_id).toBe('u1')
+    expect(fromGanttTask({ ...toGanttTask(row()), progress: '35 %' as unknown as number }).progress).toBe(35)
+    expect(fromGanttTask({ ...toGanttTask(row()), progress: 'abc' as unknown as number }).progress).toBe(0)
   })
 
   it('diffPatch ne renvoie que les champs modifiés', () => {

@@ -8,7 +8,7 @@ import { addDays, formatDay, parseDay, startOfDay } from './dates'
 export type Dependency = { source_id: string; target_id: string }
 
 /** Champs d'une tâche que le Gantt peut modifier. */
-export type TaskPatch = Pick<Task, 'title' | 'kind' | 'start_date' | 'end_date' | 'progress' | 'parent_id'>
+export type TaskPatch = Pick<Task, 'title' | 'kind' | 'start_date' | 'end_date' | 'progress' | 'parent_id' | 'assignee_id'>
 
 const toSvarType: Record<TaskKind, string> = { task: 'task', phase: 'summary', milestone: 'milestone' }
 
@@ -33,6 +33,7 @@ export function toGanttTask(row: Task): ITask {
     end: row.kind === 'milestone' ? start : parseDay(addDays(row.end_date, 1)),
     progress: row.progress,
     parent: row.parent_id ?? 0,
+    assignee: row.assignee_id ?? '',
     open: true,
   }
 }
@@ -70,8 +71,10 @@ export function fromGanttTask(t: ITask): TaskPatch {
     kind,
     start_date: start,
     end_date: end,
-    progress: Math.max(0, Math.min(100, Math.round(t.progress ?? 0))),
+    // l'avancement peut arriver sous forme de texte depuis le tableau éditable
+    progress: Math.max(0, Math.min(100, Math.round(Number.parseFloat(String(t.progress ?? 0)) || 0))),
     parent_id: parent === undefined || parent === null || parent === 0 || parent === '0' ? null : String(parent),
+    assignee_id: typeof t.assignee === 'string' && t.assignee ? t.assignee : null,
   }
 }
 

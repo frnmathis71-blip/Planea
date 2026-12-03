@@ -110,6 +110,26 @@ npm test
 - Les dates d'une phase découlent de ses tâches.
 - Une dépendance se crée en cliquant sur le rond à droite d'une tâche puis sur le rond à gauche de la suivante.
 
+### Saisir vite un planning
+
+- **Ligne de saisie** au-dessus du Gantt : taper `Rédaction 12/12 3j` puis Entrée. La date et la durée peuvent être écrites dans le nom :
+  - date : `12/12`, `12/12/27`, `auj`, `demain`, `lundi`… (sans date, la tâche suit la précédente) ;
+  - durée : `3j`, `3 jours`, `2sem` ; `0j` crée un jalon.
+- **Tableau** à gauche du Gantt, utilisable comme un tableur :
+
+  | Touche | Effet |
+  | --- | --- |
+  | Flèches, Début, Fin | changer de cellule |
+  | Entrée, F2, double-clic | modifier la cellule |
+  | Tab / Maj+Tab | valider et passer à la cellule suivante / précédente |
+  | Entrée (pendant la saisie) | valider et descendre d'une ligne |
+  | Échap | annuler la saisie |
+  | Retour arrière | supprimer la tâche (avec confirmation) |
+
+- **Dessiner une tâche** : cliquer-glisser sur une ligne vide sous les tâches du diagramme.
+- **Dupliquer** (bouton, clic droit ou Ctrl+D) : une tâche, ou une phase entière avec ses tâches et les dépendances entre elles.
+- **Réorganiser** : glisser une ligne du tableau vers le haut ou vers le bas, y compris dans une autre phase.
+
 ### 4. Déploiement sur OVH
 
 ```bash
@@ -129,7 +149,7 @@ Envoyer le **contenu** du dossier `dist/` (y compris le fichier caché `.htacces
 - [x] 3. Page « Mes projets », création, archivage, suppression, profil, règles RLS
 - [x] 4. Invitations par e-mail (Edge Function + Brevo), lien d'invitation partageable, gestion des rôles, retrait de membres, transfert de propriété
 - [x] 5. Gantt interactif : déplacer, redimensionner, dépendances avec décalage automatique des tâches suivantes, jalons, phases repliables, avancement, zoom jour/semaine/mois, week-ends grisés, ligne « aujourd'hui », thème sombre
-- [ ] 6. Création rapide de tâches (ligne de saisie, tableau éditable, duplication)
+- [x] 6. Création rapide de tâches : ligne de saisie, tableau éditable au clavier, tâche dessinée à la souris, duplication, réorganisation par glisser-déposer
 - [ ] 7. Temps réel + avatars des connectés
 - [ ] 8. Commentaires et @mentions, filtre « mes tâches »
 - [ ] 9. Export Excel et PDF

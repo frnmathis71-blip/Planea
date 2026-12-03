@@ -36,3 +36,23 @@
   background: #ef4444;
   pointer-events: none;
 }
+
+/* Aperçu pendant le dessin d'une nouvelle tâche à la souris */
+.planea-gantt .planea-ghost-bar {
+  position: absolute;
+  z-index: 5;
+  border-radius: 4px;
+  border: 2px dashed var(--color-brand-500);
+  background: color-mix(in srgb, var(--color-brand-500) 18%, transparent);
+  pointer-events: none;
+}
+.planea-gantt .wx-area {
+  cursor: default;
+}
+
+/* cellule active de la grille (navigation au clavier) */
+.planea-gantt .wx-table-container .wx-cell:focus-visible,
+.planea-gantt .wx-table-container .wx-cell:focus {
+  outline: 2px solid var(--color-brand-500, #6366f1);
+  outline-offset: -2px;
+}

@@ -16,7 +16,7 @@ export function ProjectPage() {
           <ProjectHeader project={project} members={state.members} myRole={state.myRole} />
           {state.error && <Alert>{state.error}</Alert>}
           {project.description && <p className="max-w-2xl text-sm text-slate-700 dark:text-slate-300">{project.description}</p>}
-          {state.members.length > 0 && <ProjectGantt project={project} myRole={state.myRole} />}
+          {state.members.length > 0 && <ProjectGantt project={project} myRole={state.myRole} members={state.members} />}
         </div>
       )}
     </ProjectGate>
